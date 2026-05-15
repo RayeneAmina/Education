@@ -3,6 +3,9 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { MoveLeft, GraduationCap, Users, Calendar, Trophy } from "lucide-react";
+import institutionLogo from "@/images/institution_logo.png";
+import programLogo from "@/images/program_logo.png";
+
 
 export default function Home() {
   return (
@@ -12,11 +15,16 @@ export default function Home() {
       
       {/* Navbar */}
       <nav className="fixed top-0 left-0 right-0 z-50 glass-nav h-20 px-6 lg:px-20 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-10 h-10 bg-purple rounded-lg flex items-center justify-center text-white font-bold text-xl">
-            إ
-          </div>
-          <span className="font-bold text-xl text-purple hidden sm:block">معهد العلوم الإسلامية</span>
+        <div className="flex items-center gap-4">
+          <img 
+            src={institutionLogo.src} 
+            alt="المركز الثقافي الإسلامي" 
+            className="h-14 w-auto object-contain"
+          />
+
+          <span className="font-bold text-xl text-purple hidden lg:block border-r-2 border-neutral-200 pr-4">
+            المركز الثقافي الإسلامي لولاية سطيف
+          </span>
         </div>
         
         <div className="hidden md:flex items-center gap-8 text-neutral-600 font-medium">
@@ -50,8 +58,17 @@ export default function Home() {
               التسجيل مفتوح الآن لعام 2026
             </div>
             
-            <h1 className="text-6xl lg:text-8xl font-black text-neutral-900 leading-[1.2] mb-8">
-              برنامج <span className="text-purple">اليوم الواحد</span>
+            <div className="mb-8">
+              <img 
+                src={programLogo.src} 
+                alt="برنامج اليوم الواحد" 
+                className="w-full max-w-md h-auto object-contain"
+              />
+            </div>
+
+            
+            <h1 className="text-4xl lg:text-6xl font-black text-neutral-900 leading-[1.2] mb-8">
+              التسجيل في <span className="text-purple">برنامج اليوم الواحد</span>
             </h1>
             
             <p className="text-2xl text-neutral-600 mb-10 leading-relaxed font-medium">

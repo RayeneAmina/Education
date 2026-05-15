@@ -8,6 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import axios from "axios";
 import { User, Mail, Phone, Calendar, MapPin, GraduationCap, ArrowRight, ArrowLeft, Loader2, Upload } from "lucide-react";
+import institutionLogo from "@/images/institution_logo.png";
+
 
 const formSchema = z.object({
   full_name: z.string().min(5, "يجب أن يكون الاسم الكامل 5 أحرف على الأقل"),
@@ -116,8 +118,12 @@ export default function RegistrationForm() {
             className="bg-white rounded-3xl shadow-2xl overflow-hidden border border-neutral-100"
         >
             <div className="bg-purple p-8 text-white">
-                <h1 className="text-2xl font-black mb-2">طلب تسجيل جديد</h1>
-                <p className="text-purple-light">يرجى إكمال جميع الحقول بدقة</p>
+                <div className="flex items-center gap-4 mb-4">
+                    <img src={institutionLogo.src} alt="Logo" className="h-12 w-auto brightness-0 invert" />
+                    <h1 className="text-2xl font-black">المركز الثقافي الإسلامي لولاية سطيف</h1>
+                </div>
+
+                <p className="text-purple-light">طلب تسجيل جديد في برنامج اليوم الواحد</p>
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="p-8 lg:p-12">

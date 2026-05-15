@@ -12,9 +12,10 @@ class EmailService:
         html_content = f"""
         <div style="font-family: Arial, sans-serif; text-align: right; direction: rtl; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #E5E7EB; border-radius: 12px; background-color: #FFFFFF;">
             <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px solid #D4AF37; padding-bottom: 15px;">
-                <h1 style="color: #4F1D95; margin: 0; font-size: 24px; font-weight: 900;">معهد العلوم الإسلامية</h1>
+                <h1 style="color: #4F1D95; margin: 0; font-size: 24px; font-weight: 900;">المركز الثقافي الإسلامي لولاية سطيف</h1>
                 <p style="color: #D4AF37; font-weight: bold; margin-top: 5px;">برنامج اليوم الواحد</p>
             </div>
+
             
             <h2 style="color: #4F1D95; font-size: 18px;">مرحباً {full_name},</h2>
             <p style="font-size: 16px; color: #374151; line-height: 1.6;">
@@ -57,7 +58,7 @@ class EmailService:
         html_content = f"""
         <div style="font-family: Arial, sans-serif; text-align: right; direction: rtl; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #E5E7EB; border-radius: 12px; background-color: #FFFFFF;">
             <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px solid #D4AF37; padding-bottom: 15px;">
-                <h1 style="color: #4F1D95; margin: 0; font-size: 24px; font-weight: 900;">معهد العلوم الإسلامية</h1>
+                <h1 style="color: #4F1D95; margin: 0; font-size: 24px; font-weight: 900;">المركز الثقافي الإسلامي لولاية سطيف</h1>
                 <p style="color: #D4AF37; font-weight: bold; margin-top: 5px;">برنامج اليوم الواحد</p>
             </div>
             

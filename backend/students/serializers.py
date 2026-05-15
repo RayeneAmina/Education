@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Student, OTPVerification
+from .models import Student
 
 class StudentRegistrationSerializer(serializers.ModelSerializer):
     class Meta:

@@ -27,6 +27,7 @@ class Student(models.Model):
     birth_date = models.DateField(verbose_name="تاريخ الميلاد")
     wilaya = models.CharField(max_length=50, verbose_name="الولاية")
     education_level = models.CharField(max_length=100, verbose_name="المستوى الدراسي")
+    email_verified = models.BooleanField(default=False, verbose_name="البريد الإلكتروني مفعل")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="الحالة")
     interview_date = models.DateTimeField(null=True, blank=True, verbose_name="موعد المقابلة")
     candidate_code = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="رمز المترشح")
@@ -42,23 +43,9 @@ class Student(models.Model):
         return f"ST{year}-{str(count).zfill(6)}"
 
     def save(self, *args, **kwargs):
-        if not self.candidate_code and self.status == 'verified':
+        if self.email_verified and not self.candidate_code and self.status == 'verified':
             self.candidate_code = self.generate_candidate_code()
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.full_name
-
-class OTPVerification(models.Model):
-    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='otps')
-    otp_code = models.CharField(max_length=6)
-    created_at = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField()
-    is_used = models.BooleanField(default=False)
-
-    def is_valid(self):
-        return not self.is_used and timezone.now() < self.expires_at
-
-    @staticmethod
-    def generate_otp():
-        return ''.join(random.choices(string.digits, k=6))

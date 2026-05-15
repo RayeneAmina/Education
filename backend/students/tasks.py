@@ -1,6 +1,6 @@
 from celery import shared_task
 from django.conf import settings
-from .models import Student, OTPVerification
+from .models import Student
 from django.template.loader import render_to_string
 from weasyprint import HTML
 import os
@@ -12,31 +12,15 @@ import base64
 # Configure Resend
 resend.api_key = os.getenv('RESEND_API_KEY')
 
+from .services.email_service import EmailService
+
 @shared_task
 def send_otp_email(student_id, otp_code):
     try:
         student = Student.objects.get(id=student_id)
-        subject = 'رمز التحقق - برنامج اليوم الواحد'
-        html_content = f"""
-        <div style="font-family: Arial, sans-serif; text-align: right; direction: rtl; padding: 20px;">
-            <h2 style="color: #4F1D95;">مرحباً {student.full_name},</h2>
-            <p style="font-size: 16px;">شكراً لتسجيلك في برنامج اليوم الواحد. يرجى استخدام رمز التحقق التالي لتأكيد بريدك الإلكتروني:</p>
-            <div style="background-color: #F3F4F6; padding: 20px; border-radius: 10px; display: inline-block; font-size: 32px; font-weight: bold; color: #4F1D95; letter-spacing: 5px;">
-                {otp_code}
-            </div>
-            <p style="color: #6B7280; font-size: 14px; margin-top: 20px;">هذا الرمز صالح لمدة 10 دقائق فقط.</p>
-        </div>
-        """
-        
-        if resend.api_key:
-            resend.Emails.send({
-                "from": "onboarding@resend.dev",
-                "to": student.email,
-                "subject": subject,
-                "html": html_content
-            })
+        EmailService.send_otp_email(student.email, student.full_name, otp_code)
     except Exception as e:
-        print(f"Error sending OTP: {e}")
+        print(f"Error sending OTP task: {e}")
 
 @shared_task
 def generate_student_pdf(student_id):
@@ -60,31 +44,25 @@ def generate_student_pdf(student_id):
             'qr_code': qr_base64
         })
         
-        pdf_path = os.path.join(settings.MEDIA_ROOT, 'pdfs', f'{student.candidate_code}.pdf')
+        # Clean the name to be a safe filename
+        safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
+        filename = f"{safe_name} - {student.candidate_code}.pdf"
+        
+        pdf_path = os.path.join(settings.MEDIA_ROOT, 'pdfs', filename)
         os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
         
         HTML(string=html_content).write_pdf(pdf_path)
-        
-        # Also email the PDF as requested in the full logic
-        if resend.api_key:
-            with open(pdf_path, 'rb') as f:
-                pdf_data = f.read()
-                pdf_base64 = base64.b64encode(pdf_data).decode()
-
-            resend.Emails.send({
-                "from": "onboarding@resend.dev",
-                "to": student.email,
-                "subject": 'تم تأكيد تسجيلك - وصل الترشيح',
-                "html": f'<strong>مرحباً {student.full_name},</strong><p>تم تأكيد تسجيلك بنجاح. برفقته تجد وصل التسجيل الخاص بك.</p><p>رمز المترشح: <b>{student.candidate_code}</b></p>',
-                "attachments": [
-                    {
-                        "filename": f"{student.candidate_code}.pdf",
-                        "content": pdf_base64,
-                    }
-                ]
-            })
             
         return pdf_path
     except Exception as e:
         print(f"Error generating PDF with QR: {e}")
         return None
+
+@shared_task
+def send_confirmation_email(student_id):
+    try:
+        student = Student.objects.get(id=student_id)
+        if student.candidate_code:
+            EmailService.send_confirmation_email(student.email, student.full_name, student.candidate_code)
+    except Exception as e:
+        print(f"Error sending confirmation email task: {e}")

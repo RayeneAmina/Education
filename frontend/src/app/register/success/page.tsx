@@ -4,14 +4,22 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { CheckCircle, Download, Printer, Home, Share2 } from "lucide-react";
+import { useToast } from "@/components/Toast";
 
 export default function SuccessPage() {
   const [candidateCode, setCandidateCode] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const toast = useToast();
 
   useEffect(() => {
     setCandidateCode(localStorage.getItem("candidate_code") || "ST2026-000000");
-    setPdfUrl(localStorage.getItem("pdf_url") || "");
+    const storedPdf = localStorage.getItem("pdf_url") || "";
+    // If it's a relative URL, prepend host
+    if (storedPdf && !storedPdf.startsWith("http")) {
+      setPdfUrl(`http://localhost:8000${storedPdf}`);
+    } else {
+      setPdfUrl(storedPdf);
+    }
   }, []);
 
   const handlePrint = () => {
@@ -25,9 +33,10 @@ export default function SuccessPage() {
   const handleDownload = () => {
     if (pdfUrl) {
       window.open(pdfUrl, '_blank');
+      toast.success("تم فتح تحميل وصل التسجيل بنجاح.");
     } else {
-      // Fallback
       window.open(`http://localhost:8000/media/pdfs/${candidateCode}.pdf`, '_blank');
+      toast.success("جاري تحميل وصل التسجيل...");
     }
   };
 
@@ -46,7 +55,7 @@ export default function SuccessPage() {
     } else {
       // Fallback: Copy to clipboard
       navigator.clipboard.writeText(shareText);
-      alert("تم نسخ رمز المترشح إلى الحافظة");
+      toast.success("تم نسخ رمز المترشح والرسالة بنجاح إلى الحافظة!");
     }
   };
 

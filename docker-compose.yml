@@ -24,7 +24,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: demo_backend
-    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
+    command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
       - static_volume:/app/staticfiles
@@ -60,6 +60,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: demo_frontend
+    command: npm run dev
     env_file:
       - .env
     ports:
@@ -67,6 +68,7 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+      - /app/.next
     restart: unless-stopped
 
   nginx:

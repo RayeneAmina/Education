@@ -2,7 +2,8 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
-from .models import Student, OTPVerification
+from .models import Student
+from .services.otp_service import OTPService
 from .serializers import (
     StudentRegistrationSerializer, 
     StudentPublicSerializer, 
@@ -35,69 +36,43 @@ class StudentViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(data=request.data)
         if serializer.is_valid():
-            student = serializer.save()
-            
-            # Reset matching email to pending if it was verified before (allow re-registration)
+            email = serializer.validated_data['email']
+
+            # Upsert: handle multiple existing records gracefully
+            student = Student.objects.filter(email=email).first()
+            if not student:
+                student = Student(email=email)
+            else:
+                # Clean up any accidental duplicates in the DB for this email
+                Student.objects.filter(email=email).exclude(id=student.id).delete()
+
+            for field, value in serializer.validated_data.items():
+                setattr(student, field, value)
+
+            # Always reset verification state for a fresh registration attempt
+            student.email_verified = False
             student.status = 'pending'
             student.candidate_code = None
             student.save()
 
-            # Check if there is already a valid OTP sent in the last 60 seconds to avoid spam/duplicates
-            existing_otp = OTPVerification.objects.filter(
-                student=student, 
-                created_at__gt=timezone.now() - timedelta(seconds=60)
-            ).exists()
-            
-            if not existing_otp:
-                # Generate OTP
-                otp_code = OTPVerification.objects.filter(student=student, is_used=False).delete() # Clean old unused ones
-                otp_code = OTPVerification.generate_otp()
-                OTPVerification.objects.create(
-                    student=student,
-                    otp_code=otp_code,
-                    expires_at=timezone.now() + timedelta(minutes=10)
-                )
-                
-                # Send OTP email using Resend
-                send_otp_email.delay(student.id, otp_code)
-            
+            # Generate OTP in Redis and send via email
+            otp_code, error = OTPService.generate_otp(student.email)
+
+            if error:
+                # Cooldown active — registration succeeded but OTP not resent yet
+                return Response({
+                    'message': 'تم التسجيل. يرجى الانتظار قبل إعادة إرسال رمز التحقق.',
+                    'email': student.email
+                }, status=status.HTTP_201_CREATED)
+
+            send_otp_email.delay(student.id, otp_code)
+
             return Response({
                 'message': 'تم بدء التسجيل. يرجى التحقق من بريدك الإلكتروني.',
                 'email': student.email
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=False, methods=['post'], url_path='verify-email')
-    def verify_email(self, request):
-        email = request.data.get('email')
-        otp_code = request.data.get('otp_code')
-        
-        try:
-            student = Student.objects.get(email=email)
-            otp_obj = OTPVerification.objects.filter(
-                student=student, 
-                otp_code=otp_code, 
-                is_used=False
-            ).last()
-            
-            if otp_obj and otp_obj.is_valid():
-                otp_obj.is_used = True
-                otp_obj.save()
-                
-                student.status = 'verified'
-                student.save() # Triggers candidate code generation
-                
-                # Generate PDF in background
-                generate_student_pdf.delay(student.id)
-                
-                return Response({
-                    'message': 'تم التحقق من البريد الإلكتروني بنجاح.',
-                    'candidate_code': student.candidate_code,
-                    'status': student.status
-                })
-            return Response({'error': 'رمز التحقق غير صحيح أو منتهي الصلاحية.'}, status=status.HTTP_400_BAD_REQUEST)
-        except Student.DoesNotExist:
-            return Response({'error': 'الطالب غير موجود.'}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=False, methods=['post'], url_path='check-email')
     def check_email(self, request):
@@ -116,7 +91,17 @@ class StudentViewSet(viewsets.ModelViewSet):
         try:
             student = Student.objects.get(email=email, candidate_code=candidate_code)
             serializer = StudentPublicSerializer(student)
-            return Response(serializer.data)
+            data = serializer.data
+            
+            # If verified, provide the link to their PDF
+            if student.status == 'verified' or student.status == 'accepted':
+                safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
+                filename = f"{safe_name} - {student.candidate_code}.pdf"
+                # Encode filename for URL
+                from urllib.parse import quote
+                data['pdf_url'] = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
+                
+            return Response(data)
         except Student.DoesNotExist:
             return Response({'error': 'المعلومات المقدمة غير صحيحة.'}, status=status.HTTP_404_NOT_FOUND)
 

@@ -6,8 +6,8 @@ import string
 
 class Student(models.Model):
     GENDER_CHOICES = [
-        ('M', 'ذكر'),
-        ('F', 'أنثى'),
+        ('ذكر', 'ذكر'),
+        ('أنثى', 'أنثى'),
     ]
     
     STATUS_CHOICES = [
@@ -20,13 +20,23 @@ class Student(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    full_name = models.CharField(max_length=255, verbose_name="الاسم الكامل")
+    full_name = models.CharField(max_length=255, verbose_name="الاسم واللقب")
     email = models.EmailField(verbose_name="البريد الإلكتروني")
     phone = models.CharField(max_length=20, verbose_name="رقم الهاتف")
-    gender = models.CharField(max_length=1, choices=GENDER_CHOICES, verbose_name="الجنس")
-    birth_date = models.DateField(verbose_name="تاريخ الميلاد")
-    wilaya = models.CharField(max_length=50, verbose_name="الولاية")
-    education_level = models.CharField(max_length=100, verbose_name="المستوى الدراسي")
+    gender = models.CharField(max_length=10, choices=GENDER_CHOICES, verbose_name="الجنس")
+    birth_date = models.DateField(verbose_name="تاريخ الازدياد")
+    birth_place = models.CharField(max_length=255, null=True, blank=True, verbose_name="مكان الازدياد")
+    current_address = models.TextField(null=True, blank=True, verbose_name="عنوان الإقامة الحالي")
+    social_status = models.CharField(max_length=50, null=True, blank=True, verbose_name="الحالة الاجتماعية")
+    professional_status = models.CharField(max_length=100, null=True, blank=True, verbose_name="الحالة المهنية")
+    education_level = models.CharField(max_length=100, verbose_name="المستوى العلمي")
+    university_major = models.CharField(max_length=255, null=True, blank=True, verbose_name="التخصص الجامعي")
+    quran_hizbs = models.IntegerField(default=0, verbose_name="عدد الأحزاب المحفوظة")
+    center_programs = models.JSONField(default=list, verbose_name="البرامج المشارك فيها")
+    previous_batches = models.JSONField(default=list, verbose_name="المشاركة في الدفعات السابقة")
+
+    
+    email_verified = models.BooleanField(default=False, verbose_name="البريد الإلكتروني مفعل")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="الحالة")
     interview_date = models.DateTimeField(null=True, blank=True, verbose_name="موعد المقابلة")
     candidate_code = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="رمز المترشح")
@@ -35,6 +45,7 @@ class Student(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+
     def generate_candidate_code(self):
         year = timezone.now().year
         # Count only verified students to get sequential numbers
@@ -42,23 +53,9 @@ class Student(models.Model):
         return f"ST{year}-{str(count).zfill(6)}"
 
     def save(self, *args, **kwargs):
-        if not self.candidate_code and self.status == 'verified':
+        if self.email_verified and not self.candidate_code and self.status == 'verified':
             self.candidate_code = self.generate_candidate_code()
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.full_name
-
-class OTPVerification(models.Model):
-    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='otps')
-    otp_code = models.CharField(max_length=6)
-    created_at = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField()
-    is_used = models.BooleanField(default=False)
-
-    def is_valid(self):
-        return not self.is_used and timezone.now() < self.expires_at
-
-    @staticmethod
-    def generate_otp():
-        return ''.join(random.choices(string.digits, k=6))

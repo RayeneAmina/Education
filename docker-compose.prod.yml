@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: demo_db
+    env_file:
+      - .env.production
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    # No exposed ports in production — only reachable inside Docker network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: demo_redis
+    # No exposed ports in production — only reachable inside Docker network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: demo_backend
+    # Gunicorn for production — never use runserver in prod
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120"
+    volumes:
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    env_file:
+      - .env.production
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: demo_celery_worker
+    command: celery -A core worker -l info --concurrency=2
+    volumes:
+      - media_volume:/app/media
+    env_file:
+      - .env.production
+    depends_on:
+      - backend
+      - redis
+      - db
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Bake the API URL at build time for Next.js static optimisation
+        NEXT_PUBLIC_API_URL: https://elyawmelwahed.hsntech.org/api
+    container_name: demo_frontend
+    # Run the production Next.js server (built inside Dockerfile)
+    command: node server.js
+    env_file:
+      - .env.production
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: demo_nginx
+    volumes:
+      - ./nginx/prod.conf:/etc/nginx/conf.d/default.conf
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  static_volume:
+  media_volume:

@@ -48,8 +48,8 @@ class Student(models.Model):
 
     def generate_candidate_code(self):
         year = timezone.now().year
-        # Count only verified students to get sequential numbers
-        count = Student.objects.filter(status='verified', created_at__year=year).count() + 1
+        # Count all assigned codes for the year to avoid duplication upon status changes
+        count = Student.objects.filter(candidate_code__startswith=f"ST{year}-").count() + 1
         return f"ST{year}-{str(count).zfill(6)}"
 
     def save(self, *args, **kwargs):

@@ -13,19 +13,16 @@ interface AnimatedInputProps extends React.InputHTMLAttributes<HTMLInputElement>
   error?: FieldError;
   icon?: React.ReactNode;
   shakeTrigger?: number;
+  autoComplete?: string;
 }
 
 export const AnimatedInput = React.forwardRef<HTMLInputElement, AnimatedInputProps>(
-  ({ label, register, error, icon, shakeTrigger = 0, className = "", ...props }, ref) => {
+  ({ label, register, error, icon, shakeTrigger = 0, className = "", autoComplete, ...props }, ref) => {
     const inputRef = useRef<HTMLInputElement | null>(null);
+    // Derive a stable id from the field name so <label htmlFor> works correctly
+    const inputId = `field-${register.name}`;
 
-    // Dynamic premium auto-scroll behavior for invalid inputs
-    useEffect(() => {
-      if (error && inputRef.current) {
-        inputRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-        inputRef.current.focus({ preventScroll: true });
-      }
-    }, [error]);
+
 
     const combinedRef = (el: HTMLInputElement | null) => {
       inputRef.current = el;
@@ -44,7 +41,11 @@ export const AnimatedInput = React.forwardRef<HTMLInputElement, AnimatedInputPro
         custom={shakeTrigger}
         className="space-y-2 w-full"
       >
-        <label className="text-sm font-bold text-neutral-600 block transition-colors duration-200">
+        {/* htmlFor links this label to the input — fixes "No label associated" warning */}
+        <label
+          htmlFor={inputId}
+          className="text-sm font-bold text-neutral-600 block transition-colors duration-200"
+        >
           {label}
         </label>
         
@@ -57,7 +58,9 @@ export const AnimatedInput = React.forwardRef<HTMLInputElement, AnimatedInputPro
           <input
             {...register}
             {...props}
+            id={inputId}
             ref={combinedRef}
+            autoComplete={autoComplete ?? "off"}
             aria-invalid={error ? "true" : "false"}
             className={`w-full bg-neutral-50/70 border-2 rounded-2xl p-4 pr-12 focus:outline-none focus:bg-white transition-all font-sans text-neutral-800 ${
               error
@@ -98,13 +101,10 @@ interface AnimatedSelectProps extends React.SelectHTMLAttributes<HTMLSelectEleme
 export const AnimatedSelect = React.forwardRef<HTMLSelectElement, AnimatedSelectProps>(
   ({ label, register, error, shakeTrigger = 0, className = "", children, ...props }, ref) => {
     const selectRef = useRef<HTMLSelectElement | null>(null);
+    // Derive a stable id from the field name so <label htmlFor> works correctly
+    const selectId = `field-${register.name}`;
 
-    useEffect(() => {
-      if (error && selectRef.current) {
-        selectRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-        selectRef.current.focus({ preventScroll: true });
-      }
-    }, [error]);
+
 
     const combinedRef = (el: HTMLSelectElement | null) => {
       selectRef.current = el;
@@ -123,7 +123,11 @@ export const AnimatedSelect = React.forwardRef<HTMLSelectElement, AnimatedSelect
         custom={shakeTrigger}
         className="space-y-2 w-full"
       >
-        <label className="text-sm font-bold text-neutral-600 block">
+        {/* htmlFor links this label to the select — fixes "No label associated" warning */}
+        <label
+          htmlFor={selectId}
+          className="text-sm font-bold text-neutral-600 block"
+        >
           {label}
         </label>
         
@@ -131,7 +135,9 @@ export const AnimatedSelect = React.forwardRef<HTMLSelectElement, AnimatedSelect
           <select
             {...register}
             {...props}
+            id={selectId}
             ref={combinedRef}
+            autoComplete="off"
             aria-invalid={error ? "true" : "false"}
             className={`w-full bg-neutral-50/70 border-2 rounded-2xl p-4 pl-12 pr-4 focus:outline-none focus:bg-white appearance-none transition-all text-neutral-800 font-bold ${
               error
@@ -171,12 +177,17 @@ interface AnimatedCheckboxProps {
   checked: boolean;
   onChange: () => void;
   label: string;
+  id?: string;
   className?: string;
 }
 
-export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({ checked, onChange, label, className = "" }) => {
+export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({ checked, onChange, label, id, className = "" }) => {
+  // Generate a stable id from label text when not explicitly provided
+  const checkboxId = id ?? `checkbox-${label.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9\u0600-\u06FF-]/g, "")}`;
   return (
+    // Wrapping <label> + explicit htmlFor gives the browser two association paths
     <label
+      htmlFor={checkboxId}
       className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all cursor-pointer select-none ${
         checked
           ? "border-purple bg-purple/5 shadow-sm shadow-purple/10 scale-[1.01]"
@@ -185,8 +196,10 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({ checked, onC
     >
       <input
         type="checkbox"
+        id={checkboxId}
         checked={checked}
         onChange={onChange}
+        autoComplete="off"
         className="w-5 h-5 accent-purple rounded transition-transform cursor-pointer"
       />
       <span className="font-bold text-neutral-700 text-sm leading-relaxed">{label}</span>

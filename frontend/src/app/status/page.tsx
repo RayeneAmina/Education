@@ -65,22 +65,22 @@ export default function StatusPage() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 px-6 lg:px-20 py-20 islamic-pattern">
+    <div className="min-h-screen bg-neutral-50 px-4 sm:px-6 lg:px-20 py-10 sm:py-20 islamic-pattern">
       <div className="max-w-4xl mx-auto">
-        <div className="text-center mb-16">
-          <h1 className="text-5xl font-black text-neutral-900 mb-6">متابعة حالة الطلب</h1>
-          <p className="text-xl text-neutral-500 font-medium max-w-xl mx-auto">
+        <div className="text-center mb-10 sm:mb-16">
+          <h1 className="text-3xl sm:text-5xl font-black text-neutral-900 mb-4 sm:mb-6">متابعة حالة الطلب</h1>
+          <p className="text-base sm:text-xl text-neutral-500 font-medium max-w-xl mx-auto">
             أدخل بريدك الإلكتروني ورمز المترشح الخاص بك للاطلاع على موعد المقابلة وحالة قبولك.
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-5 gap-12">
+        <div className="grid lg:grid-cols-5 gap-8 lg:gap-12">
           {/* Search Form */}
           <div className="lg:col-span-2">
             <motion.div 
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="bg-white p-8 rounded-[40px] shadow-xl border border-neutral-100"
+              className="bg-white p-5 sm:p-8 rounded-[28px] sm:rounded-[40px] shadow-xl border border-neutral-100"
             >
               <form onSubmit={handleCheck} className="space-y-6">
                 {error && (
@@ -137,62 +137,62 @@ export default function StatusPage() {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ type: "spring", stiffness: 350, damping: 25 }}
-                  className="bg-white rounded-[40px] shadow-2xl border border-neutral-100 overflow-hidden"
+                  className="bg-white rounded-[28px] sm:rounded-[40px] shadow-2xl border border-neutral-100 overflow-hidden"
                 >
-                  <div className={`p-8 text-white ${getStatusColor(status_info.status)} relative`}>
+                  <div className={`p-5 sm:p-8 text-white ${getStatusColor(status_info.status)} relative`}>
                     <div className="absolute inset-0 z-0 islamic-pattern opacity-10" />
                     <div className="relative z-10 flex items-center justify-between mb-4">
-                      <BadgeCheck size={40} />
-                      <span className="bg-white/20 px-4 py-1 rounded-full text-sm font-bold backdrop-blur-sm">
+                      <BadgeCheck className="h-8 w-8 sm:h-10 sm:w-10" />
+                      <span className="bg-white/20 px-3 py-1 rounded-full text-xs sm:text-sm font-bold backdrop-blur-sm">
                         الحالة: {status_info.status_display}
                       </span>
                     </div>
-                    <h3 className="relative z-10 text-3xl font-black leading-normal">{status_info.full_name}</h3>
+                    <h3 className="relative z-10 text-xl sm:text-3xl font-black leading-normal">{status_info.full_name}</h3>
                   </div>
 
-                  <div className="p-10 space-y-8">
-                    <div className="grid sm:grid-cols-2 gap-8">
+                  <div className="p-5 sm:p-10 space-y-6 sm:space-y-8">
+                    <div className="grid grid-cols-2 gap-4 sm:gap-8">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-neutral-400 font-bold text-sm">
-                          <UserCircle size={18} />
+                        <div className="flex items-center gap-1.5 text-neutral-400 font-bold text-xs sm:text-sm">
+                          <UserCircle size={16} />
                           رمز المترشح
                         </div>
-                        <div className="text-2xl font-black text-neutral-800 tracking-wider">
+                        <div className="text-base sm:text-2xl font-black text-neutral-800 tracking-wider">
                           {status_info.candidate_code}
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-neutral-400 font-bold text-sm">
-                          <Calendar size={18} />
+                        <div className="flex items-center gap-1.5 text-neutral-400 font-bold text-xs sm:text-sm">
+                          <Calendar size={16} />
                           موعد المقابلة
                         </div>
-                        <div className="text-2xl font-black text-neutral-800">
+                        <div className="text-base sm:text-2xl font-black text-neutral-800">
                           {status_info.interview_date ? new Date(status_info.interview_date).toLocaleDateString('ar-DZ') : 'لم يحدد بعد'}
                         </div>
                       </div>
                       {status_info.interview_date && (
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2 text-neutral-400 font-bold text-sm">
-                            <Clock size={18} />
+                          <div className="flex items-center gap-1.5 text-neutral-400 font-bold text-xs sm:text-sm">
+                            <Clock size={16} />
                             التوقيت
                           </div>
-                          <div className="text-2xl font-black text-neutral-800">
+                          <div className="text-base sm:text-2xl font-black text-neutral-800">
                             {new Date(status_info.interview_date).toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </div>
                       )}
                     </div>
 
-                    <div className="p-6 bg-neutral-50 rounded-3xl border border-neutral-100 space-y-4">
-                      <p className="text-neutral-600 font-medium leading-relaxed">
+                    <div className="p-4 sm:p-6 bg-neutral-50 rounded-2xl sm:rounded-3xl border border-neutral-100 space-y-4">
+                      <p className="text-xs sm:text-base text-neutral-600 font-medium leading-relaxed">
                         يرجى الحضور قبل الموعد بـ 15 دقيقة مصحوباً ببطاقة التعريف الوطنية ووصل التسجيل المطبوع.
                       </p>
                       {status_info.pdf_url && (
                         <button 
                           onClick={() => window.open(status_info.pdf_url, '_blank')}
-                          className="w-full flex items-center justify-center gap-2 bg-white border-2 border-purple text-purple py-3 rounded-2xl font-bold hover:bg-purple hover:text-white transition-all shadow-md active:scale-95"
+                          className="w-full flex items-center justify-center gap-2 bg-white border-2 border-purple text-purple py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold hover:bg-purple hover:text-white transition-all shadow-md active:scale-95"
                         >
-                          <Download size={20} />
+                          <Download size={18} />
                           تحميل وصل التسجيل (PDF)
                         </button>
                       )}
@@ -200,7 +200,7 @@ export default function StatusPage() {
                   </div>
                 </motion.div>
               ) : (
-                <div className="h-full border-4 border-dashed border-neutral-200 rounded-[40px] flex items-center justify-center text-neutral-300 font-black text-2xl p-12 text-center min-h-[300px]">
+                <div className="h-full border-4 border-dashed border-neutral-200 rounded-[28px] sm:rounded-[40px] flex items-center justify-center text-neutral-300 font-black text-lg sm:text-2xl p-6 sm:p-12 text-center min-h-[300px]">
                   المعلومات ستظهر هنا عند البحث
                 </div>
               )}

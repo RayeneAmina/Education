@@ -11,6 +11,16 @@ export const apiClient = axios.create({
   },
 });
 
+// Centralized interceptor to avoid double '/api/api' path duplications
+apiClient.interceptors.request.use((config) => {
+  if (config.url && config.url.startsWith("/api/")) {
+    if (config.baseURL && (config.baseURL.endsWith("/api") || config.baseURL.endsWith("/api/"))) {
+      config.url = config.url.replace(/^\/api/, "");
+    }
+  }
+  return config;
+});
+
 // Centralized Arabic Error Translator for platform robustness
 export function translateErrorMessage(error: any): string {
   if (!error) return "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.";

@@ -18,6 +18,8 @@ from .services.email_service import EmailService
 def send_otp_email(student_id, otp_code):
     try:
         student = Student.objects.get(id=student_id)
+        # Always log to stdout/logs for development & inspection purposes
+        print(f"\n========================================\n[OTP EMAIL LOG] Student: {student.full_name} ({student.email}) | OTP: {otp_code}\n========================================\n")
         EmailService.send_otp_email(student.email, student.full_name, otp_code)
     except Exception as e:
         print(f"Error sending OTP task: {e}")

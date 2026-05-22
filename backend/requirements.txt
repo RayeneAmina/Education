@@ -12,3 +12,4 @@ weasyprint
 python-dotenv
 resend
 qrcode[pil]
+PyJWT

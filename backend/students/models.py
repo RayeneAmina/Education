@@ -47,10 +47,18 @@ class Student(models.Model):
 
 
     def generate_candidate_code(self):
-        year = timezone.now().year
-        # Count all assigned codes for the year to avoid duplication upon status changes
-        count = Student.objects.filter(candidate_code__startswith=f"ST{year}-").count() + 1
-        return f"ST{year}-{str(count).zfill(6)}"
+        import secrets
+        year = timezone.now().strftime("%y")
+        # Use unambiguous characters only (no 0/O, I/1 confusion)
+        charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        for _ in range(10):  # retry up to 10 times to guarantee uniqueness
+            suffix = "".join(secrets.choice(charset) for _ in range(5))
+            code = f"YW{year}-{suffix}"
+            if not Student.objects.filter(candidate_code=code).exists():
+                return code
+        # Extremely unlikely fallback — extend suffix length
+        suffix = "".join(secrets.choice(charset) for _ in range(8))
+        return f"YW{year}-{suffix}"
 
     def save(self, *args, **kwargs):
         if self.email_verified and not self.candidate_code and self.status == 'verified':

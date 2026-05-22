@@ -14,57 +14,84 @@ resend.api_key = os.getenv('RESEND_API_KEY')
 
 from .services.email_service import EmailService
 
-@shared_task
-def send_otp_email(student_id, otp_code):
-    try:
-        student = Student.objects.get(id=student_id)
-        # Always log to stdout/logs for development & inspection purposes
-        print(f"\n========================================\n[OTP EMAIL LOG] Student: {student.full_name} ({student.email}) | OTP: {otp_code}\n========================================\n")
-        EmailService.send_otp_email(student.email, student.full_name, otp_code)
-    except Exception as e:
-        print(f"Error sending OTP task: {e}")
 
-@shared_task
-def generate_student_pdf(student_id):
+@shared_task(bind=True, max_retries=3)
+def send_verification_email(self, student_id, verification_link):
+    """Send the email verification link to the student."""
     try:
         student = Student.objects.get(id=student_id)
-        
+        print(f"\n[VERIFICATION EMAIL] {student.full_name} ({student.email})\nLink: {verification_link}\n")
+        success = EmailService.send_verification_email(
+            student.email,
+            student.full_name,
+            verification_link
+        )
+        if not success:
+            raise Exception("EmailService returned False")
+    except Exception as e:
+        print(f"[send_verification_email] Error: {e}")
+        raise self.retry(exc=e, countdown=60)
+
+
+@shared_task(bind=True, max_retries=3)
+def generate_student_pdf(self, student_id) -> str | None:
+    """Generate the official registration PDF. Returns the absolute file path."""
+    try:
+        student = Student.objects.get(id=student_id)
+
         # Generate QR Code
-        qr_data = f"https://demo-inscription.dz/verify/{student.candidate_code}"
-        qr = qrcode.QRCode(version=1, box_size=10, border=5)
+        qr_data = f"https://elyawmelwahed.hsntech.org/status?candidate_code={student.candidate_code}"
+        qr = qrcode.QRCode(version=1, box_size=10, border=4)
         qr.add_data(qr_data)
         qr.make(fit=True)
-        img = qr.make_image(fill_color="black", back_color="white")
-        
-        # Convert QR to base64 for HTML
+        img = qr.make_image(fill_color="#4F1D95", back_color="white")
+
+        # Convert QR to base64 for HTML embedding
         buffer = io.BytesIO()
-        img.save(buffer)
+        img.save(buffer, format="PNG")
         qr_base64 = base64.b64encode(buffer.getvalue()).decode()
 
         html_content = render_to_string('pdf/candidate_slip.html', {
             'student': student,
             'qr_code': qr_base64
         })
-        
-        # Clean the name to be a safe filename
+
+        # Safe filename from student name
         safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
         filename = f"{safe_name} - {student.candidate_code}.pdf"
-        
+
         pdf_path = os.path.join(settings.MEDIA_ROOT, 'pdfs', filename)
         os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
-        
-        HTML(string=html_content).write_pdf(pdf_path)
-            
-        return pdf_path
-    except Exception as e:
-        print(f"Error generating PDF with QR: {e}")
-        return None
 
-@shared_task
-def send_confirmation_email(student_id):
+        HTML(string=html_content).write_pdf(pdf_path)
+
+        print(f"[generate_student_pdf] PDF generated: {pdf_path}")
+        return pdf_path
+
+    except Exception as e:
+        print(f"[generate_student_pdf] Error: {e}")
+        raise self.retry(exc=e, countdown=30)
+
+
+@shared_task(bind=True, max_retries=3)
+def send_confirmation_email(self, pdf_path, student_id):
+    """
+    Send the official confirmation email with the PDF attached.
+    Designed to be called as the second step in a Celery chain:
+      generate_student_pdf.s(student_id) | send_confirmation_email.s(student_id)
+    pdf_path is passed automatically by the chain from generate_student_pdf's return value.
+    """
     try:
         student = Student.objects.get(id=student_id)
-        if student.candidate_code:
-            EmailService.send_confirmation_email(student.email, student.full_name, student.candidate_code)
+        print(f"[send_confirmation_email] Sending to {student.email} with PDF: {pdf_path}")
+        success = EmailService.send_confirmation_email(
+            student.email,
+            student.full_name,
+            student.candidate_code,
+            pdf_path
+        )
+        if not success:
+            raise Exception("EmailService returned False")
     except Exception as e:
-        print(f"Error sending confirmation email task: {e}")
+        print(f"[send_confirmation_email] Error: {e}")
+        raise self.retry(exc=e, countdown=60)

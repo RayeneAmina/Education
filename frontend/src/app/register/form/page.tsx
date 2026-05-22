@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
   User, Mail, Phone, Calendar, MapPin, GraduationCap,
-  Upload, ShieldCheck, CheckCircle2, AlertTriangle, ChevronRight
+  Upload, CheckCircle2, AlertTriangle, ChevronRight
 } from "lucide-react";
 import institutionLogo from "@/images/institution_logo.png";
 import { AnimatedInput, AnimatedSelect, AnimatedCheckbox, AnimatedButton } from "@/components/AnimatedFormControls";
@@ -60,21 +60,10 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 export default function GuidedRegistrationPage() {
-  // Step 1 = personal info, Step 2 = education/quran, Step 3 = OTP
-  // Terms were already accepted on /register/terms — no duplicate here
-  const [activeStep, setActiveStep] = useState(1);
   const [isStep1Valid, setIsStep1Valid] = useState(false);
-  const [isStep2Valid, setIsStep2Valid] = useState(false);
-  const [isStep3Unlocked, setIsStep3Unlocked] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
-  const [otpLoading, setOtpLoading] = useState(false);
-  const [otpCooldown, setOtpCooldown] = useState(60);
   const [shakeCount, setShakeCount] = useState(0);
-
   const [floatingMessage, setFloatingMessage] = useState<string | null>(null);
   const [showFloatingHelper, setShowFloatingHelper] = useState(false);
   const helperTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -85,14 +74,10 @@ export default function GuidedRegistrationPage() {
   const sectionRefs = {
     step1: useRef<HTMLDivElement>(null),
     step2: useRef<HTMLDivElement>(null),
-    step3: useRef<HTMLDivElement>(null),
   };
-
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const {
     register,
-    handleSubmit,
     trigger,
     watch,
     setValue,
@@ -108,13 +93,9 @@ export default function GuidedRegistrationPage() {
   const selectedEducation = watch("education_level");
   const selectedPrograms = watch("center_programs") || [];
   const selectedBatches = watch("previous_batches") || [];
-  const emailValue = watch("email");
 
   const step1Fields = ["full_name", "birth_date", "birth_place", "gender", "social_status", "current_address", "phone", "email"];
   const step2Fields = ["education_level", "university_major", "professional_status", "quran_hizbs", "center_programs", "previous_batches"];
-
-  const step1Values = watch(step1Fields as any);
-  const step2Values = watch(step2Fields as any);
 
   const triggerScrollWarning = (message: string) => {
     setFloatingMessage(message);
@@ -123,37 +104,20 @@ export default function GuidedRegistrationPage() {
     helperTimeoutRef.current = setTimeout(() => setShowFloatingHelper(false), 3000);
   };
 
-  // Use stringified values to avoid infinite re-renders since watch() returns a new array reference every render
-  const step1ValuesString = JSON.stringify(step1Values);
-  const step2ValuesString = JSON.stringify(step2Values);
-
-  // Step validation state is now managed manually via Continue buttons to prevent aggressive auto-advancement
   const handleStep1Continue = async () => {
     const valid = await trigger(step1Fields as any);
     if (valid) {
       setIsStep1Valid(true);
-      setActiveStep(2);
       setTimeout(() => sectionRefs.step2.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
     } else {
       setShakeCount(c => c + 1);
-      // Auto-scroll to first error in Step 1
-      const firstErrorElement = document.querySelector('[aria-invalid="true"]');
-      if (firstErrorElement) {
-        firstErrorElement.scrollIntoView({ behavior: "smooth", block: "center" });
-        (firstErrorElement as HTMLElement).focus({ preventScroll: true });
+      const firstErrorEl = document.querySelector('[aria-invalid="true"]');
+      if (firstErrorEl) {
+        firstErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        (firstErrorEl as HTMLElement).focus({ preventScroll: true });
       }
     }
   };
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (otpCooldown > 0 && isStep3Unlocked) {
-      timer = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
-    }
-    return () => clearTimeout(timer);
-  }, [otpCooldown, isStep3Unlocked]);
-
-
 
   const handleProgramChange = (val: string) => {
     if (val === "غير منتسب لهذه البرامج") {
@@ -173,32 +137,26 @@ export default function GuidedRegistrationPage() {
     }
   };
 
-  const handleRegisterConfirm = async (e: React.MouseEvent) => {
+  const handleSubmitForm = async (e: React.MouseEvent) => {
     e.preventDefault();
     const isValid = await trigger();
     if (!isValid) {
       toast.error("يرجى تصحيح كافة الأخطاء الموضحة باللون الأحمر.");
       setShakeCount(prev => prev + 1);
-      // Auto-scroll to first error
-      const firstErrorElement = document.querySelector('[aria-invalid="true"]');
-      if (firstErrorElement) {
-        firstErrorElement.scrollIntoView({ behavior: "smooth", block: "center" });
-        (firstErrorElement as HTMLElement).focus({ preventScroll: true });
+      const firstErrorEl = document.querySelector('[aria-invalid="true"]');
+      if (firstErrorEl) {
+        firstErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        (firstErrorEl as HTMLElement).focus({ preventScroll: true });
       }
       return;
     }
     setLoading(true);
     setError(null);
-    const values = watch();
     try {
+      const values = watch();
       await apiClient.post("/api/students/register/", values);
-      setIsStep3Unlocked(true);
-      setActiveStep(3);
-      toast.success("تم حفظ بياناتك بنجاح! تم إرسال رمز التفعيل.");
-      setTimeout(() => {
-        sectionRefs.step3.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        otpRefs.current[0]?.focus();
-      }, 500);
+      toast.success("تم استلام طلبكم! يرجى مراجعة بريدكم الإلكتروني.");
+      router.push("/register/check-email");
     } catch (err: any) {
       const friendlyMsg = translateErrorMessage(err);
       setError(friendlyMsg);
@@ -208,61 +166,9 @@ export default function GuidedRegistrationPage() {
     }
   };
 
-  const handleOTPVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = otp.join("");
-    if (code.length < 6) return;
-    setOtpLoading(true);
-    try {
-      const response = await apiClient.post("/api/auth/verify-otp", { email: emailValue, otp: code });
-      toast.success("تم تفعيل حسابك وتأكيد التسجيل بنجاح!");
-      localStorage.setItem("candidate_code", response.data.candidate_code);
-      localStorage.setItem("pdf_url", response.data.pdf_url);
-      router.push("/register/success");
-    } catch (err: any) {
-      const friendlyMsg = translateErrorMessage(err);
-      toast.error(friendlyMsg);
-      setShakeCount(prev => prev + 1);
-      setOtp(["", "", "", "", "", ""]);
-      setTimeout(() => otpRefs.current[0]?.focus(), 50);
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-
-  const handleOTPResend = async () => {
-    if (otpCooldown > 0) return;
-    setOtpCooldown(60);
-    try {
-      await apiClient.post("/api/auth/send-otp", { email: emailValue });
-      toast.success("تم إعادة إرسال رمز التفعيل بنجاح.");
-    } catch (err: any) {
-      toast.error(translateErrorMessage(err));
-      setOtpCooldown(0);
-    }
-  };
-
-  const handleOTPChange = (index: number, value: string) => {
-    if (value.length > 1 || !/^\d*$/.test(value)) return;
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-    if (value !== "" && index < 5) otpRefs.current[index + 1]?.focus();
-  };
-
-  const handleOTPKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && index > 0 && otp[index] === "") {
-      const newOtp = [...otp];
-      newOtp[index - 1] = "";
-      setOtp(newOtp);
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
-
   const steps = [
-    { step: 1, label: "الشخصية", done: isStep1Valid },
-    { step: 2, label: "الدراسة", done: isStep2Valid },
-    { step: 3, label: "التفعيل", done: isStep3Unlocked && otp.join("").length === 6 },
+    { step: 1, label: "المعلومات الشخصية", done: isStep1Valid },
+    { step: 2, label: "المعلومات التعليمية", done: false },
   ];
 
   return (
@@ -284,30 +190,27 @@ export default function GuidedRegistrationPage() {
             <React.Fragment key={item.step}>
               <button
                 onClick={() => {
-                  const refs = [sectionRefs.step1, sectionRefs.step2, sectionRefs.step3];
-                  const canClick =
-                    item.step === 1 ||
-                    (item.step === 2 && isStep1Valid) ||
-                    (item.step === 3 && isStep3Unlocked);
+                  const refs = [sectionRefs.step1, sectionRefs.step2];
+                  const canClick = item.step === 1 || (item.step === 2 && isStep1Valid);
                   if (canClick) refs[item.step - 1]?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  else triggerScrollWarning("يرجى إكمال الأقسام السابقة بنجاح أولاً.");
+                  else triggerScrollWarning("يرجى إكمال القسم الأول أولاً.");
                 }}
                 className="flex items-center gap-1.5 sm:gap-2 focus:outline-none group"
-                aria-label={`الانتقال إلى ${item.label}`}
+                aria-label={`القسم ${item.step}: ${item.label}`}
               >
                 <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-black transition-all shrink-0 ${
                   item.done ? "bg-emerald-500 text-white" :
-                  activeStep === item.step ? "bg-purple text-white ring-4 ring-purple/10" :
+                  !item.done && i === 0 ? "bg-purple text-white ring-4 ring-purple/10" :
                   "bg-neutral-100 text-neutral-400 border border-neutral-200"
                 }`}>
                   {item.done ? <CheckCircle2 size={14} /> : item.step}
                 </div>
-                <span className={`text-[10px] sm:text-xs font-bold hidden sm:inline transition-colors ${
-                  activeStep === item.step ? "text-purple" : "text-neutral-400"
-                }`}>{item.label}</span>
+                <span className="text-[10px] sm:text-xs font-bold hidden sm:inline transition-colors text-neutral-500">
+                  {item.label}
+                </span>
               </button>
               {i < steps.length - 1 && (
-                <div className={`h-px w-4 sm:w-8 transition-colors ${isStep1Valid && i === 0 ? "bg-emerald-400" : isStep2Valid && i === 1 ? "bg-emerald-400" : "bg-neutral-200"}`} />
+                <div className={`h-px w-4 sm:w-8 transition-colors ${isStep1Valid ? "bg-emerald-400" : "bg-neutral-200"}`} />
               )}
             </React.Fragment>
           ))}
@@ -320,7 +223,6 @@ export default function GuidedRegistrationPage() {
         {/* ── Step 1: المعلومات الشخصية ──────────────────────── */}
         <div ref={sectionRefs.step1}>
           <LockedSection stepNumber={1} title="المعلومات الشخصية" isLocked={false} isValid={isStep1Valid}>
-
             <AnimatedInput
               label="الاسم واللقب الكامل (باللغة العربية)"
               register={register("full_name")}
@@ -353,23 +255,13 @@ export default function GuidedRegistrationPage() {
             </div>
 
             <div className="grid sm:grid-cols-2 gap-5">
-              <AnimatedSelect
-                label="الجنس"
-                register={register("gender")}
-                error={errors.gender}
-                shakeTrigger={shakeCount}
-              >
+              <AnimatedSelect label="الجنس" register={register("gender")} error={errors.gender} shakeTrigger={shakeCount}>
                 <option value="">اختر الجنس</option>
                 <option value="ذكر">ذكر</option>
                 <option value="أنثى">أنثى</option>
               </AnimatedSelect>
 
-              <AnimatedSelect
-                label="الحالة الاجتماعية"
-                register={register("social_status")}
-                error={errors.social_status}
-                shakeTrigger={shakeCount}
-              >
+              <AnimatedSelect label="الحالة الاجتماعية" register={register("social_status")} error={errors.social_status} shakeTrigger={shakeCount}>
                 <option value="">اختر</option>
                 {selectedGender === "أنثى" ? (
                   <>
@@ -440,26 +332,16 @@ export default function GuidedRegistrationPage() {
 
         {/* ── Step 2: المعلومات التعليمية والقرآنية ──────────── */}
         <div ref={sectionRefs.step2}>
-          <LockedSection stepNumber={2} title="المعلومات التعليمية والقرآنية" isLocked={!isStep1Valid} isValid={isStep2Valid}>
+          <LockedSection stepNumber={2} title="المعلومات التعليمية والقرآنية" isLocked={!isStep1Valid} isValid={false}>
 
             <div className="grid sm:grid-cols-2 gap-5">
-              <AnimatedSelect
-                label="المستوى الدراسي"
-                register={register("education_level")}
-                error={errors.education_level}
-                shakeTrigger={shakeCount}
-              >
+              <AnimatedSelect label="المستوى الدراسي" register={register("education_level")} error={errors.education_level} shakeTrigger={shakeCount}>
                 <option value="">اختر</option>
                 <option value="الثالثة ثانوي">الثالثة ثانوي</option>
                 <option value="تعليم جامعي">تعليم جامعي</option>
               </AnimatedSelect>
 
-              <AnimatedSelect
-                label="الحالة المهنية"
-                register={register("professional_status")}
-                error={errors.professional_status}
-                shakeTrigger={shakeCount}
-              >
+              <AnimatedSelect label="الحالة المهنية" register={register("professional_status")} error={errors.professional_status} shakeTrigger={shakeCount}>
                 <option value="">اختر</option>
                 {selectedGender === "أنثى" ? (
                   <>
@@ -542,93 +424,23 @@ export default function GuidedRegistrationPage() {
               )}
             </fieldset>
 
-            {/* Confirm button */}
-            {!isStep3Unlocked && (
-              <div className="pt-4 border-t border-neutral-100 mt-6">
-                <AnimatedButton
-                  type="button"
-                  loading={loading}
-                  onClick={handleRegisterConfirm}
-                  className="w-full sm:w-auto sm:px-12 bg-gold hover:bg-gold-dark text-white font-black rounded-2xl shadow-xl shadow-gold/20 flex gap-2 items-center justify-center"
-                >
-                  <Upload size={20} />
-                  <span>تأكيد البيانات وإرسال رمز التفعيل</span>
-                </AnimatedButton>
-                {error && (
-                  <p className="text-red-500 text-sm font-bold mt-3 text-center">{error}</p>
-                )}
-              </div>
-            )}
-          </LockedSection>
-        </div>
-
-        {/* ── Step 3: تفعيل الحساب ───────────────────────────── */}
-        <div ref={sectionRefs.step3}>
-          <LockedSection stepNumber={3} title="تفعيل وتأكيد حساب المترشح" isLocked={!isStep3Unlocked} isValid={isStep3Unlocked && otp.join("").length === 6}>
-            <form onSubmit={handleOTPVerify} className="space-y-6 max-w-sm mx-auto py-2">
-              <div className="text-center space-y-2">
-                <div className="w-14 h-14 bg-purple/10 rounded-2xl flex items-center justify-center mx-auto text-purple mb-3">
-                  <ShieldCheck size={28} />
-                </div>
-                <h3 className="text-base font-black text-neutral-800">أدخل رمز التفعيل</h3>
-                <p className="text-neutral-500 text-xs leading-relaxed font-medium">
-                  أُرسل رمز مكوّن من 6 أرقام إلى بريدك الإلكتروني
-                  <br />
-                  <span className="font-bold text-purple tracking-wide" dir="ltr">{emailValue}</span>
-                </p>
-              </div>
-
-              <motion.div
-                animate={error ? "shake" : "idle"}
-                variants={{ shake: { x: [0, -8, 8, -8, 8, 0], transition: { duration: 0.4 } } }}
-                className="flex gap-2 justify-center my-6"
-                dir="ltr"
-              >
-                {otp.map((digit, index) => (
-                  <input
-                    key={index}
-                    id={`otp-${index}`}
-                    name={`otp-${index}`}
-                    ref={(el) => { otpRefs.current[index] = el; }}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleOTPChange(index, e.target.value)}
-                    onKeyDown={(e) => handleOTPKeyDown(index, e)}
-                    aria-label={`الرقم ${index + 1} من رمز التفعيل`}
-                    className="w-10 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-black bg-neutral-50 border-2 border-neutral-200 focus:border-purple focus:ring-4 focus:ring-purple/10 rounded-xl focus:outline-none focus:bg-white transition-all"
-                  />
-                ))}
-              </motion.div>
-
+            {/* Final Submit Button */}
+            <div className="pt-4 border-t border-neutral-100 mt-6">
               <AnimatedButton
-                type="submit"
-                loading={otpLoading}
-                disabled={otp.join("").length < 6}
-                className="w-full bg-purple hover:bg-purple-dark text-white font-black"
+                type="button"
+                loading={loading}
+                onClick={handleSubmitForm}
+                className="w-full sm:w-auto sm:px-12 bg-gold hover:bg-gold-dark text-white font-black rounded-2xl shadow-xl shadow-gold/20 flex gap-2 items-center justify-center"
               >
-                تحقق وتأكيد التسجيل
+                <Upload size={20} />
+                <span>إرسال طلب التسجيل</span>
               </AnimatedButton>
-
-              <div className="text-center">
-                <p className="text-xs text-neutral-500 font-medium">
-                  لم يصلك الرمز؟{" "}
-                  <button
-                    type="button"
-                    onClick={handleOTPResend}
-                    disabled={otpCooldown > 0}
-                    className={`font-black transition-colors ${otpCooldown > 0 ? "text-neutral-400 cursor-not-allowed" : "text-purple hover:underline"}`}
-                  >
-                    إعادة الإرسال {otpCooldown > 0 && `(${otpCooldown}ث)`}
-                  </button>
-                </p>
-              </div>
-            </form>
+              {error && (
+                <p className="text-red-500 text-sm font-bold mt-3 text-center">{error}</p>
+              )}
+            </div>
           </LockedSection>
         </div>
-
       </div>
 
       {/* ── Floating Guided Warning ─────────────────────────── */}
@@ -677,38 +489,17 @@ const LockedSection: React.FC<LockedSectionProps> = ({ stepNumber, title, isLock
   >
     {isLocked && <div className="absolute inset-0 bg-neutral-50/5 z-20 cursor-not-allowed rounded-3xl" />}
 
-    <div className="flex items-center justify-between gap-3 mb-7">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0 transition-colors ${
-          isValid ? "bg-emerald-500 text-white" : isLocked ? "bg-neutral-200 text-neutral-400" : "bg-purple text-white"
-        }`}>
-          {isValid ? <CheckCircle2 size={16} /> : stepNumber}
-        </div>
-        <h2 className="text-base sm:text-lg font-black text-neutral-800 border-r-4 border-gold pr-3 leading-snug truncate">
-          {title}
-        </h2>
+    <div className="flex items-center gap-3 mb-7">
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0 transition-colors ${
+        isValid ? "bg-emerald-500 text-white" : isLocked ? "bg-neutral-200 text-neutral-400" : "bg-purple text-white"
+      }`}>
+        {isValid ? <CheckCircle2 size={16} /> : stepNumber}
       </div>
-
-      {isValid && (
-        <div className="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full text-xs font-bold border border-emerald-100 flex items-center gap-1.5 shrink-0">
-          <SuccessCheckmark />
-          <span>مكتمل</span>
-        </div>
-      )}
+      <h2 className="text-base sm:text-lg font-black text-neutral-800 border-r-4 border-gold pr-3 leading-snug">
+        {title}
+      </h2>
     </div>
 
     <div className="space-y-5">{children}</div>
   </motion.div>
-);
-
-/* ── Animated checkmark SVG ────────────────────────────────── */
-const SuccessCheckmark = () => (
-  <svg className="w-3.5 h-3.5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <motion.path
-      strokeLinecap="round" strokeLinejoin="round" strokeWidth={3}
-      initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
-      transition={{ duration: 0.4, ease: "easeInOut" }}
-      d="M5 13l4 4L19 7"
-    />
-  </svg>
 );

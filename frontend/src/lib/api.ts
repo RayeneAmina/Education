@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 
 // Default local and dynamic production backend URL mapping
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,

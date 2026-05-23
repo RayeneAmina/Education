@@ -1,18 +1,67 @@
 from django.db import models
 import uuid
 from django.utils import timezone
-import random
-import string
+from django.contrib.auth.models import User
+from django.contrib.auth.hashers import make_password, check_password as django_check_password
+import secrets
+
+
+class Program(models.Model):
+    name = models.CharField(max_length=255, verbose_name="اسم البرنامج")
+    description = models.TextField(blank=True, verbose_name="الوصف")
+    registration_start = models.DateTimeField(verbose_name="بداية التسجيل")
+    registration_end = models.DateTimeField(verbose_name="نهاية التسجيل")
+    max_registrations = models.IntegerField(default=100, verbose_name="الحد الأقصى للتسجيلات")
+    max_waiting_list = models.IntegerField(default=50, verbose_name="الحد الأقصى لقائمة الانتظار")
+    max_interviews_per_day = models.IntegerField(default=10, verbose_name="الحد الأقصى للمقابلات يوميًا")
+    imams = models.ManyToManyField(User, blank=True, related_name='managed_programs', verbose_name="الأئمة المسؤولون")
+    is_active = models.BooleanField(default=True, verbose_name="نشط")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "برنامج"
+        ordering = ['-created_at']
+
+    def registered_count(self):
+        return self.students.filter(status__in=['verified', 'review', 'interview', 'accepted']).count()
+
+    def waiting_count(self):
+        return self.students.filter(status='waiting').count()
+
+    def accepted_count(self):
+        return self.students.filter(status='accepted').count()
+
+    def is_registration_open(self):
+        now = timezone.now()
+        return self.is_active and self.registration_start <= now <= self.registration_end
+
+    def interviews_on_date(self, date):
+        return self.students.filter(interview_date__date=date).count()
+
+    def __str__(self):
+        return self.name
+
+
+class UserProfile(models.Model):
+    ROLE_CHOICES = [('admin', 'مدير'), ('imam', 'إمام')]
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='imam')
+    phone = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        verbose_name = "ملف المستخدم"
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} ({self.get_role_display()})"
+
 
 class Student(models.Model):
-    GENDER_CHOICES = [
-        ('ذكر', 'ذكر'),
-        ('أنثى', 'أنثى'),
-    ]
-    
+    GENDER_CHOICES = [('ذكر', 'ذكر'), ('أنثى', 'أنثى')]
+
     STATUS_CHOICES = [
         ('pending', 'قيد التحقق'),
         ('verified', 'تم التحقق من البريد'),
+        ('waiting', 'قائمة الانتظار'),
         ('review', 'قيد المراجعة'),
         ('interview', 'تم تحديد المقابلة'),
         ('accepted', 'مقبول'),
@@ -20,8 +69,11 @@ class Student(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    program = models.ForeignKey(Program, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='students', verbose_name="البرنامج")
     full_name = models.CharField(max_length=255, verbose_name="الاسم واللقب")
-    email = models.EmailField(verbose_name="البريد الإلكتروني")
+    email = models.EmailField(verbose_name="البريد الإلكتروني", unique=True)
+    password = models.CharField(max_length=255, blank=True, verbose_name="كلمة المرور")
     phone = models.CharField(max_length=20, verbose_name="رقم الهاتف")
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, verbose_name="الجنس")
     birth_date = models.DateField(verbose_name="تاريخ الازدياد")
@@ -35,28 +87,30 @@ class Student(models.Model):
     center_programs = models.JSONField(default=list, verbose_name="البرامج المشارك فيها")
     previous_batches = models.JSONField(default=list, verbose_name="المشاركة في الدفعات السابقة")
 
-    
     email_verified = models.BooleanField(default=False, verbose_name="البريد الإلكتروني مفعل")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="الحالة")
     interview_date = models.DateTimeField(null=True, blank=True, verbose_name="موعد المقابلة")
     candidate_code = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="رمز المترشح")
     score = models.IntegerField(null=True, blank=True, verbose_name="النتيجة")
     document = models.FileField(upload_to='documents/', null=True, blank=True, verbose_name="الوثائق")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def set_password(self, raw_password):
+        self.password = make_password(raw_password)
+
+    def check_password(self, raw_password):
+        return django_check_password(raw_password, self.password)
 
     def generate_candidate_code(self):
-        import secrets
         year = timezone.now().strftime("%y")
-        # Use unambiguous characters only (no 0/O, I/1 confusion)
         charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        for _ in range(10):  # retry up to 10 times to guarantee uniqueness
+        for _ in range(10):
             suffix = "".join(secrets.choice(charset) for _ in range(5))
             code = f"YW{year}-{suffix}"
             if not Student.objects.filter(candidate_code=code).exists():
                 return code
-        # Extremely unlikely fallback — extend suffix length
         suffix = "".join(secrets.choice(charset) for _ in range(8))
         return f"YW{year}-{suffix}"
 
@@ -67,3 +121,36 @@ class Student(models.Model):
 
     def __str__(self):
         return self.full_name
+
+
+class SMTPConfig(models.Model):
+    host = models.CharField(max_length=255, default='smtp.gmail.com', verbose_name="الخادم")
+    port = models.IntegerField(default=587, verbose_name="المنفذ")
+    username = models.CharField(max_length=255, verbose_name="اسم المستخدم")
+    password = models.CharField(max_length=255, verbose_name="كلمة المرور")
+    use_tls = models.BooleanField(default=True, verbose_name="تشفير TLS")
+    from_email = models.CharField(max_length=255, verbose_name="عنوان الإرسال")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'إعدادات البريد'
+
+    @classmethod
+    def get_active(cls):
+        return cls.objects.first()
+
+    @classmethod
+    def seed_from_env(cls):
+        import os
+        if not cls.objects.exists():
+            cls.objects.create(
+                host=os.getenv('EMAIL_HOST', 'smtp.gmail.com'),
+                port=int(os.getenv('EMAIL_PORT', 587)),
+                username=os.getenv('EMAIL_HOST_USER', ''),
+                password=os.getenv('EMAIL_HOST_PASSWORD', ''),
+                use_tls=os.getenv('EMAIL_USE_TLS', 'True') == 'True',
+                from_email=os.getenv('DEFAULT_FROM_EMAIL', ''),
+            )
+
+    def __str__(self):
+        return f"SMTP: {self.host}:{self.port} ({self.username})"

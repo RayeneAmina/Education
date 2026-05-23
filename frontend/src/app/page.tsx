@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { MoveLeft, GraduationCap, Users, Calendar, Trophy } from "lucide-react";
+import { MoveLeft, GraduationCap, Users, Calendar, Trophy, ShieldCheck, BookOpenCheck, User } from "lucide-react";
 import institutionLogo from "@/images/institution_logo.png";
 import programLogo from "@/images/program_logo.png";
 
@@ -160,6 +160,36 @@ export default function Home() {
           </motion.div>
         </div>
       </main>
+
+      {/* Quick Access Section */}
+      <section className="relative z-10 pb-16 px-4 sm:px-6 lg:px-20">
+        <div className="max-w-2xl mx-auto">
+          <p className="text-center text-xs font-black text-neutral-400 uppercase tracking-widest mb-4">الدخول المباشر</p>
+          <div className="grid grid-cols-3 gap-3">
+            <Link href="/admin/login"
+              className="group flex flex-col items-center gap-2 bg-white border border-neutral-200 hover:border-purple/40 hover:shadow-lg hover:shadow-purple/10 rounded-[20px] p-4 transition-all">
+              <div className="w-10 h-10 bg-purple/10 rounded-xl flex items-center justify-center group-hover:bg-purple/20 transition">
+                <ShieldCheck size={20} className="text-purple" />
+              </div>
+              <span className="text-xs font-black text-neutral-700">لوحة الإدارة</span>
+            </Link>
+            <Link href="/imam/login"
+              className="group flex flex-col items-center gap-2 bg-white border border-neutral-200 hover:border-emerald-400/40 hover:shadow-lg hover:shadow-emerald-400/10 rounded-[20px] p-4 transition-all">
+              <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center group-hover:bg-emerald-100 transition">
+                <BookOpenCheck size={20} className="text-emerald-600" />
+              </div>
+              <span className="text-xs font-black text-neutral-700">لوحة الإمام</span>
+            </Link>
+            <Link href="/student/login"
+              className="group flex flex-col items-center gap-2 bg-white border border-neutral-200 hover:border-indigo-400/40 hover:shadow-lg hover:shadow-indigo-400/10 rounded-[20px] p-4 transition-all">
+              <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center group-hover:bg-indigo-100 transition">
+                <User size={20} className="text-indigo-600" />
+              </div>
+              <span className="text-xs font-black text-neutral-700">فضاء الطالب</span>
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

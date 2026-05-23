@@ -95,3 +95,18 @@ def send_confirmation_email(self, pdf_path, student_id):
     except Exception as e:
         print(f"[send_confirmation_email] Error: {e}")
         raise self.retry(exc=e, countdown=60)
+
+
+@shared_task(bind=True, max_retries=3)
+def send_interview_notification(self, student_id):
+    try:
+        student = Student.objects.get(id=student_id)
+        EmailService.send_interview_notification(
+            student.email,
+            student.full_name,
+            student.interview_date,
+            student.program.name if student.program else '',
+        )
+    except Exception as e:
+        print(f'[send_interview_notification] Error: {e}')
+        raise self.retry(exc=e, countdown=60)

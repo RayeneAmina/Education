@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
   User, Mail, Phone, Calendar, MapPin, GraduationCap,
-  Upload, CheckCircle2, AlertTriangle, ChevronRight
+  Upload, CheckCircle2, AlertTriangle, ChevronRight, BookOpen, Users, Clock, Eye, EyeOff
 } from "lucide-react";
 import institutionLogo from "@/images/institution_logo.png";
 import { AnimatedInput, AnimatedSelect, AnimatedCheckbox, AnimatedButton } from "@/components/AnimatedFormControls";
@@ -67,9 +67,20 @@ export default function GuidedRegistrationPage() {
   const [floatingMessage, setFloatingMessage] = useState<string | null>(null);
   const [showFloatingHelper, setShowFloatingHelper] = useState(false);
   const helperTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [programs, setPrograms] = useState<{id: number; name: string; description: string; registration_start: string; registration_end: string; max_registrations: number; registered_count: number; waiting_count: number; max_waiting_list: number}[]>([]);
+  const [programsLoading, setProgramsLoading] = useState(true);
+  const [programSelected, setProgramSelected] = useState(false);
+  const [programId, setProgramId] = useState<number | null>(null);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [interviewDate, setInterviewDate] = useState('');
 
   const router = useRouter();
   const toast = useToast();
+
+  React.useEffect(() => {
+    apiClient.get('/api/programs/open/').then(r => { setPrograms(r.data); }).catch(() => {}).finally(() => setProgramsLoading(false));
+  }, []);
 
   const sectionRefs = {
     step1: useRef<HTMLDivElement>(null),
@@ -154,7 +165,12 @@ export default function GuidedRegistrationPage() {
     setError(null);
     try {
       const values = watch();
-      await apiClient.post("/api/students/register/", values);
+      if (!interviewDate) {
+        toast.error('يرجى تحديد موعد المقابلة المفضل.');
+        setLoading(false);
+        return;
+      }
+      await apiClient.post("/api/students/register/", { ...values, program_id: programId, password, interview_date: interviewDate });
       toast.success("تم استلام طلبكم! يرجى مراجعة بريدكم الإلكتروني.");
       router.push("/register/check-email");
     } catch (err: any) {
@@ -170,6 +186,79 @@ export default function GuidedRegistrationPage() {
     { step: 1, label: "المعلومات الشخصية", done: isStep1Valid },
     { step: 2, label: "المعلومات التعليمية", done: false },
   ];
+
+  // ── Program selection screen ─────────────────────────────────
+  if (!programSelected) {
+    return (
+      <div className="min-h-screen bg-neutral-50 py-10 px-4 flex flex-col items-center" dir="rtl">
+        <div className="w-full max-w-2xl">
+          <div className="text-center mb-8">
+            <div className="w-14 h-14 bg-purple rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <BookOpen className="text-white" size={28} />
+            </div>
+            <h1 className="text-2xl font-black text-neutral-900 mb-2">اختر البرنامج</h1>
+            <p className="text-neutral-500 text-sm">اختر البرنامج الذي تريد التسجيل فيه للمتابعة</p>
+          </div>
+
+          {programsLoading ? (
+            <div className="text-center py-16 text-neutral-400 font-bold">جارٍ التحميل...</div>
+          ) : programs.length === 0 ? (
+            <div className="bg-white rounded-[24px] border border-neutral-200 p-10 text-center">
+              <Clock className="text-neutral-300 mx-auto mb-4" size={48} />
+              <h2 className="text-lg font-black text-neutral-700 mb-2">التسجيل مغلق حالياً</h2>
+              <p className="text-neutral-400 text-sm">لا توجد برامج مفتوحة للتسجيل في الوقت الحالي. يرجى المتابعة لاحقاً.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {programs.map(p => {
+                const spotsLeft = p.max_registrations - p.registered_count;
+                const waitingLeft = p.max_waiting_list - p.waiting_count;
+                const isFull = spotsLeft <= 0;
+                const isWaitingFull = waitingLeft <= 0;
+                return (
+                  <div key={p.id} className={`bg-white rounded-[20px] border-2 p-5 transition-all ${
+                    isFull && isWaitingFull ? 'border-neutral-200 opacity-60' : 'border-neutral-200 hover:border-purple cursor-pointer'
+                  }`} onClick={() => { if (isFull && isWaitingFull) return; setProgramId(p.id); setProgramSelected(true); }}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <h3 className="font-black text-neutral-900 text-base mb-1">{p.name}</h3>
+                        {p.description && <p className="text-neutral-500 text-sm mb-3">{p.description}</p>}
+                        <div className="flex flex-wrap gap-3 text-xs font-bold">
+                          <span className="flex items-center gap-1 text-neutral-500">
+                            <Calendar size={12} />
+                            {new Date(p.registration_start).toLocaleDateString('ar')} — {new Date(p.registration_end).toLocaleDateString('ar')}
+                          </span>
+                          <span className={`flex items-center gap-1 ${isFull ? 'text-amber-600' : 'text-emerald-600'}`}>
+                            <Users size={12} />
+                            {isFull ? `قائمة الانتظار (${waitingLeft} متبقٍ)` : `${spotsLeft} مقعد متاح`}
+                          </span>
+                        </div>
+                      </div>
+                      <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                        isFull && isWaitingFull ? 'bg-neutral-100' : 'bg-purple/10'
+                      }`}>
+                        <ChevronRight className={isFull && isWaitingFull ? 'text-neutral-300' : 'text-purple'} size={18} />
+                      </div>
+                    </div>
+                    {isFull && !isWaitingFull && (
+                      <div className="mt-3 text-xs font-bold text-amber-700 bg-amber-50 px-3 py-2 rounded-xl">
+                        المقاعد الأساسية ممتلئة — سيتم وضعك في قائمة الانتظار
+                      </div>
+                    )}
+                    {isFull && isWaitingFull && (
+                      <div className="mt-3 text-xs font-bold text-red-600 bg-red-50 px-3 py-2 rounded-xl">
+                        اكتمل التسجيل — لا تتوفر أماكن شاغرة
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-neutral-50 py-6 sm:py-14 px-3 sm:px-6 lg:px-20 islamic-pattern flex flex-col items-center" dir="rtl">
@@ -312,6 +401,55 @@ export default function GuidedRegistrationPage() {
                 placeholder="example@mail.com"
                 autoComplete="email"
               />
+              {/* Password for student portal */}
+              <div>
+                <label className="block text-sm font-bold text-neutral-700 mb-1.5">كلمة المرور لبوابة الطالب</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    minLength={6}
+                    placeholder="6 أحرف على الأقل"
+                    className="w-full border-2 border-neutral-200 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none focus:border-purple transition pl-10"
+                    required
+                  />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600">
+                    {showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
+                  </button>
+                </div>
+                <p className="text-xs text-neutral-400 mt-1 font-medium">ستستخدمها لاحقًا للدخول إلى بوابة الطالب ومتابعة حالة تسجيلك</p>
+              </div>
+
+              {/* Interview date */}
+              {(() => {
+                const prog = programs.find(p => p.id === programId);
+                const minDT = prog ? prog.registration_start.slice(0, 16) : undefined;
+                const maxDT = prog ? prog.registration_end.slice(0, 16) : undefined;
+                return (
+                  <div>
+                    <label className="block text-sm font-bold text-neutral-700 mb-1.5">
+                      <span className="text-red-500 ml-1">*</span>
+                      موعد المقابلة المفضل
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={interviewDate}
+                      onChange={e => setInterviewDate(e.target.value)}
+                      min={minDT}
+                      max={maxDT}
+                      className="w-full border-2 border-neutral-200 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none focus:border-purple transition"
+                      required
+                    />
+                    {prog && (
+                      <p className="text-xs text-neutral-400 mt-1 font-medium">
+                        يجب أن يكون الموعد بين {prog.registration_start.slice(0,10)} و {prog.registration_end.slice(0,10)}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Step 1 Continue Button */}

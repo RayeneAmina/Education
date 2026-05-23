@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, LogOut, X } from "lucide-react";
+import { LayoutDashboard, LogOut, X, BookOpen } from "lucide-react";
 
 const studentNav = [
   { href: "/student/dashboard", label: "لوحة الطالب", icon: LayoutDashboard },
+  { href: "/student/programs",  label: "برامجي",       icon: BookOpen        },
 ];
 
 export function StudentSidebar({ onClose }: { onClose?: () => void }) {

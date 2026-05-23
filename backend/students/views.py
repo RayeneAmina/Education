@@ -5,10 +5,11 @@ from rest_framework.views import APIView
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.conf import settings
-from .models import Student, Program, UserProfile, SMTPConfig
+from .models import Student, Program, UserProfile, SMTPConfig, StudentEnrollment
 from .serializers import (
-    StudentRegistrationSerializer, StudentPublicSerializer, StudentAdminSerializer,
-    ProgramSerializer, ImamUserSerializer, StudentSelfSerializer,
+    StudentRegistrationSerializer, EnrollmentPublicSerializer,
+    StudentEnrollmentSerializer, ProgramSerializer, ImamUserSerializer,
+    StudentSelfSerializer, EnrollmentSelfSerializer,
 )
 from .permissions import IsAdminRole, IsImamRole, IsAdminOrImam, IsStudentAuthenticated
 from .tasks import send_verification_email, generate_student_pdf
@@ -16,6 +17,26 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 import jwt
 
 FRONTEND_BASE_URL = getattr(settings, 'FRONTEND_BASE_URL', 'https://elyawmelwahed.hsntech.org')
+
+def _validate_interview_date(interview_dt, program):
+    """Return error string or None. Uses interview_start/end if set, else registration window."""
+    from datetime import time as dt_time
+
+    # Time-of-day window: 08:30 – 12:30
+    naive_time = interview_dt.replace(tzinfo=None).time()
+    if not (dt_time(8, 30) <= naive_time <= dt_time(12, 30)):
+        return 'يجب أن يكون موعد المقابلة بين 08:30 و 12:30.'
+
+    # Date range (interview window or registration window)
+    if program.interview_start and program.interview_end:
+        start, end = program.interview_start, program.interview_end
+        label = "فترة المقابلات"
+    else:
+        start, end = program.registration_start, program.registration_end
+        label = "فترة التسجيل"
+    if not (start <= interview_dt <= end):
+        return f'يجب أن يكون موعد المقابلة ضمن {label} ({start.strftime("%Y-%m-%d")} → {end.strftime("%Y-%m-%d")}).'
+    return None
 
 
 def _get_role(user):
@@ -58,28 +79,22 @@ class ProgramViewSet(viewsets.ModelViewSet):
             program.imams.remove(imam)
         else:
             program.imams.add(imam)
-        return Response({'message': 'تم التحديث.'})
+        return Response(ProgramSerializer(program).data)
 
     @action(detail=True, methods=['get'])
     def students(self, request, pk=None):
         program = self.get_object()
-        qs = program.students.all().order_by('created_at')
-        status_filter = request.query_params.get('status')
-        if status_filter:
-            qs = qs.filter(status=status_filter)
-        serializer = StudentAdminSerializer(qs, many=True)
-        return Response(serializer.data)
+        enrollments = program.enrollments.select_related('student').all()
+        return Response(StudentEnrollmentSerializer(enrollments, many=True).data)
 
     @action(detail=False, methods=['get'])
     def open(self, request):
-        """Public: list open programs for the registration form."""
-        qs = Program.objects.filter(is_active=True)
         now = timezone.now()
-        qs = qs.filter(registration_start__lte=now, registration_end__gte=now)
-        return Response(ProgramSerializer(qs, many=True).data)
+        programs = Program.objects.filter(is_active=True, registration_start__lte=now, registration_end__gte=now)
+        return Response(ProgramSerializer(programs, many=True).data)
 
 
-# ── User Management (admin only) ──────────────────────────────────────────────
+# ── Users (imams / admins) ────────────────────────────────────────────────────
 
 class ImamUserViewSet(viewsets.ModelViewSet):
     serializer_class = ImamUserSerializer
@@ -89,17 +104,61 @@ class ImamUserViewSet(viewsets.ModelViewSet):
         return User.objects.filter(profile__role='imam').select_related('profile')
 
 
-# ── Students ──────────────────────────────────────────────────────────────────
+class AdminUserViewSet(viewsets.ViewSet):
+    permission_classes = [IsAdminRole]
+
+    def list(self, request):
+        admins = User.objects.filter(is_superuser=True).values('id', 'username', 'first_name', 'last_name', 'email', 'is_active')
+        return Response(list(admins))
+
+    def create(self, request):
+        username = request.data.get('username', '').strip()
+        password = request.data.get('password', '').strip()
+        first_name = request.data.get('first_name', '').strip()
+        last_name = request.data.get('last_name', '').strip()
+        email = request.data.get('email', '').strip()
+        if not username or not password:
+            return Response({'error': 'اسم المستخدم وكلمة المرور مطلوبان.'}, status=400)
+        if User.objects.filter(username=username).exists():
+            return Response({'error': 'اسم المستخدم مستخدم مسبقاً.'}, status=400)
+        user = User.objects.create_superuser(
+            username=username, password=password,
+            email=email, first_name=first_name, last_name=last_name,
+        )
+        return Response({'id': user.id, 'username': user.username, 'email': user.email}, status=201)
+
+    def destroy(self, request, pk=None):
+        try:
+            user = User.objects.get(id=pk, is_superuser=True)
+        except User.DoesNotExist:
+            return Response({'error': 'المدير غير موجود.'}, status=404)
+        if user == request.user:
+            return Response({'error': 'لا يمكنك حذف حسابك الخاص.'}, status=400)
+        user.delete()
+        return Response(status=204)
+
+    def partial_update(self, request, pk=None):
+        try:
+            user = User.objects.get(id=pk, is_superuser=True)
+        except User.DoesNotExist:
+            return Response({'error': 'المدير غير موجود.'}, status=404)
+        data = request.data
+        if 'first_name' in data: user.first_name = data['first_name']
+        if 'last_name' in data: user.last_name = data['last_name']
+        if 'email' in data: user.email = data['email']
+        if 'password' in data and data['password']:
+            user.set_password(data['password'])
+        user.save()
+        return Response({'id': user.id, 'username': user.username})
+
+
+# ── Students / Enrollments (admin + imam) ────────────────────────────────────
+# The StudentViewSet now operates on StudentEnrollment objects.
+# Each enrollment record carries the student's personal info (flattened via serializer)
+# plus the enrollment-specific fields (status, interview_date, candidate_code, etc.)
 
 class StudentViewSet(viewsets.ModelViewSet):
-    queryset = Student.objects.all().select_related('program').order_by('created_at')
-
-    def get_serializer_class(self):
-        if self.action == 'register':
-            return StudentRegistrationSerializer
-        if self.request.user.is_authenticated:
-            return StudentAdminSerializer
-        return StudentPublicSerializer
+    serializer_class = StudentEnrollmentSerializer
 
     def get_permissions(self):
         if self.action in ['register', 'check_email', 'check_status']:
@@ -111,17 +170,28 @@ class StudentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if not user.is_authenticated:
-            return Student.objects.none()
-        if _get_role(user) == 'admin':
-            return Student.objects.all().select_related('program').order_by('created_at')
-        # Imam: only students in their programs
-        return Student.objects.filter(
-            program__in=user.managed_programs.all()
-        ).select_related('program').order_by('created_at')
+            return StudentEnrollment.objects.none()
+
+        qs = StudentEnrollment.objects.select_related('student', 'program')
+
+        if _get_role(user) == 'imam':
+            qs = qs.filter(program__in=user.managed_programs.all())
+
+        program_id = self.request.query_params.get('program_id')
+        if program_id:
+            qs = qs.filter(program_id=program_id)
+
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+
+        return qs.order_by('student__created_at')
+
+    # ── Registration (public) ───────────────────────────────────────────────
 
     @action(detail=False, methods=['post'])
     def register(self, request):
-        serializer = self.get_serializer(data=request.data)
+        serializer = StudentRegistrationSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -131,7 +201,6 @@ class StudentViewSet(viewsets.ModelViewSet):
         raw_password = data.get('password', '')
         interview_dt = data.get('interview_date')
 
-        # Validate program
         program = None
         if program_id:
             try:
@@ -142,57 +211,59 @@ class StudentViewSet(viewsets.ModelViewSet):
             if not program.is_registration_open():
                 return Response({'error': 'التسجيل في هذا البرنامج مغلق حاليًا.'}, status=400)
 
-            # Validate interview date within program interval
             if interview_dt:
-                if not (program.registration_start <= interview_dt <= program.registration_end):
-                    start = program.registration_start.strftime('%Y-%m-%d')
-                    end = program.registration_end.strftime('%Y-%m-%d')
-                    return Response(
-                        {'error': f'يجب أن يكون موعد المقابلة ضمن فترة البرنامج ({start} → {end}).'},
-                        status=400
-                    )
+                err = _validate_interview_date(interview_dt, program)
+                if err:
+                    return Response({'error': err}, status=400)
 
-        # Upsert student
+        # Upsert student (personal info)
         student = Student.objects.filter(email=email).first()
         if not student:
             student = Student(email=email)
-        else:
-            Student.objects.filter(email=email).exclude(id=student.id).delete()
 
         for field, value in data.items():
             if field in ('password', 'program_id', 'interview_date'):
                 continue
             setattr(student, field, value)
 
-        student.program = program
         student.email_verified = False
-        student.status = 'pending'
-        student.candidate_code = None
-        if interview_dt:
-            student.interview_date = interview_dt
         if raw_password:
             student.set_password(raw_password)
         student.save()
 
-        # Check capacity AFTER save to assign waiting list
+        # Check if enrollment already exists for this program
         if program:
+            existing = StudentEnrollment.objects.filter(student=student, program=program).first()
+            if existing:
+                return Response({'error': 'أنت مسجّل بالفعل في هذا البرنامج.'}, status=400)
+
+            # Check capacity
             registered = program.registered_count()
-            if registered > program.max_registrations:
+            if registered >= program.max_registrations:
                 waiting = program.waiting_count()
                 if waiting >= program.max_waiting_list:
-                    student.delete()
                     return Response(
-                        {'error': 'عذراً، اكتملت القائمة الكاملة (التسجيلات + الانتظار). يرجى المتابعة لاحقًا.'},
-                        status=400
+                        {'error': 'عذراً، اكتملت القائمة الكاملة. يرجى المتابعة لاحقًا.'},
+                        status=400,
                     )
-                student.status = 'waiting'
+                enrollment = StudentEnrollment.objects.create(
+                    student=student, program=program,
+                    status='waiting',
+                    interview_date=interview_dt,
+                )
                 student.email_verified = True
                 student.save()
                 return Response({
-                    'message': 'تم تسجيلكم في قائمة الانتظار. سيتم إعلامكم عند توفر مقعد.',
+                    'message': 'تم تسجيلكم في قائمة الانتظار.',
                     'email': student.email,
                     'waiting': True,
                 }, status=status.HTTP_201_CREATED)
+
+            enrollment = StudentEnrollment.objects.create(
+                student=student, program=program,
+                status='pending',
+                interview_date=interview_dt,
+            )
 
         # Send verification email
         payload = {
@@ -227,24 +298,30 @@ class StudentViewSet(viewsets.ModelViewSet):
             return Response({'error': 'يرجى إدخال البريد الإلكتروني أو رقم المترشح.'}, status=400)
         try:
             if candidate_code:
-                student = Student.objects.get(candidate_code=candidate_code)
+                enrollment = StudentEnrollment.objects.select_related('student', 'program').get(
+                    candidate_code=candidate_code
+                )
             else:
                 student = Student.objects.get(email=email, email_verified=True)
-        except Student.DoesNotExist:
+                enrollment = student.enrollments.select_related('program').first()
+                if not enrollment:
+                    return Response({'error': 'لا يوجد تسجيل مطابق.'}, status=404)
+        except (StudentEnrollment.DoesNotExist, Student.DoesNotExist):
             return Response({'error': 'لا يوجد تسجيل مطابق.'}, status=404)
 
-        serializer = StudentPublicSerializer(student)
-        data = serializer.data
-        if student.status in ('verified', 'review', 'interview', 'accepted'):
-            safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
-            filename = f"{safe_name} - {student.candidate_code}.pdf"
+        data = EnrollmentPublicSerializer(enrollment).data
+        if enrollment.status in ('verified', 'review', 'interview', 'accepted') and enrollment.candidate_code:
+            safe_name = "".join([c for c in enrollment.student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
+            filename = f"{safe_name} - {enrollment.candidate_code}.pdf"
             from urllib.parse import quote
             data['pdf_url'] = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
         return Response(data)
 
+    # ── Interview date (admin/imam) ─────────────────────────────────────────
+
     @action(detail=True, methods=['patch'], url_path='set-interview')
     def set_interview(self, request, pk=None):
-        student = self.get_object()
+        enrollment = self.get_object()
         date_str = request.data.get('interview_date')
         if not date_str:
             return Response({'error': 'يرجى تحديد تاريخ المقابلة.'}, status=400)
@@ -252,45 +329,41 @@ class StudentViewSet(viewsets.ModelViewSet):
         try:
             interview_dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
             if interview_dt.tzinfo is None:
-                from django.utils import timezone as tz
-                interview_dt = tz.make_aware(interview_dt)
+                interview_dt = timezone.make_aware(interview_dt)
         except ValueError:
             return Response({'error': 'صيغة التاريخ غير صحيحة.'}, status=400)
 
-        # Check daily limit
-        if student.program:
-            count = student.program.interviews_on_date(interview_dt.date())
-            if student.interview_date is None or student.interview_date.date() != interview_dt.date():
-                if count >= student.program.max_interviews_per_day:
-                    return Response(
-                        {'error': f'تم الوصول للحد الأقصى للمقابلات في هذا اليوم ({student.program.max_interviews_per_day}).'},
-                        status=400
-                    )
+        prog = enrollment.program
+        count = prog.interviews_in_hour(interview_dt)
+        same_slot = (
+            enrollment.interview_date is not None and
+            enrollment.interview_date.replace(tzinfo=None).hour == interview_dt.replace(tzinfo=None).hour and
+            enrollment.interview_date.replace(tzinfo=None).date() == interview_dt.replace(tzinfo=None).date()
+        )
+        if not same_slot and count >= prog.max_interviews_per_day:
+            return Response(
+                {'error': f'هذه الساعة ممتلئة (الحد الأقصى {prog.max_interviews_per_day} مقابلة/ساعة). يرجى اختيار ساعة أخرى.'},
+                status=400,
+            )
 
-        # Validate interview date is within the program's period
-        if student.program:
-            prog = student.program
-            if not (prog.registration_start <= interview_dt <= prog.registration_end):
-                start = prog.registration_start.strftime('%Y-%m-%d')
-                end = prog.registration_end.strftime('%Y-%m-%d')
-                return Response(
-                    {'error': f'يجب أن يكون موعد المقابلة ضمن فترة البرنامج ({start} → {end}).'},
-                    status=400
-                )
+        err = _validate_interview_date(interview_dt, prog)
+        if err:
+            return Response({'error': err}, status=400)
 
-        student.interview_date = interview_dt
-        student.status = 'interview'
-        student.save()
+        enrollment.interview_date = interview_dt
+        enrollment.status = 'interview'
+        enrollment.save()
 
-        # Notify student by email
         from .tasks import send_interview_notification
-        send_interview_notification.delay(str(student.id))
+        send_interview_notification.delay(str(enrollment.student_id), enrollment.id)
 
-        return Response(StudentAdminSerializer(student).data)
+        return Response(StudentEnrollmentSerializer(enrollment).data)
+
+    # ── Status change (admin/imam) ──────────────────────────────────────────
 
     @action(detail=True, methods=['patch'])
     def approve(self, request, pk=None):
-        student = self.get_object()
+        enrollment = self.get_object()
         new_status = request.data.get('status')
         notes = request.data.get('notes', '')
 
@@ -298,29 +371,75 @@ class StudentViewSet(viewsets.ModelViewSet):
         if new_status not in allowed:
             return Response({'error': 'الحالة غير صالحة.'}, status=400)
 
-        # Imam can only manage students in their programs
         user = request.user
         if _get_role(user) == 'imam':
-            if student.program not in user.managed_programs.all():
+            if enrollment.program not in user.managed_programs.all():
                 return Response({'error': 'ليس لديك صلاحية لإدارة هذا الطالب.'}, status=403)
 
-        student.status = new_status
+        enrollment.status = new_status
         if notes:
-            student.notes = notes
-        student.save()
-        return Response(StudentAdminSerializer(student).data)
+            enrollment.notes = notes
+        enrollment.save()
+        return Response(StudentEnrollmentSerializer(enrollment).data)
+
+    # ── Bulk operations ─────────────────────────────────────────────────────
+
+    @action(detail=False, methods=['post'], url_path='bulk-status')
+    def bulk_status(self, request):
+        ids = request.data.get('ids', [])
+        new_status = request.data.get('status', '')
+        allowed = ['review', 'interview', 'accepted', 'rejected', 'waiting', 'verified', 'pending']
+        if not ids or new_status not in allowed:
+            return Response({'error': 'بيانات غير صحيحة.'}, status=400)
+        updated = StudentEnrollment.objects.filter(id__in=ids).update(status=new_status)
+        return Response({'updated': updated})
+
+    @action(detail=False, methods=['post'], url_path='bulk-notify')
+    def bulk_notify(self, request):
+        ids = request.data.get('ids', [])
+        if not ids:
+            return Response({'error': 'يرجى تحديد طلاب.'}, status=400)
+        from .tasks import send_confirmation_email
+        from celery import chain
+        queued = 0
+        for enrollment in StudentEnrollment.objects.filter(id__in=ids, status='accepted').select_related('student'):
+            chain(
+                generate_student_pdf.s(str(enrollment.student_id), enrollment.id),
+                send_confirmation_email.s(str(enrollment.student_id), enrollment.id),
+            ).delay()
+            queued += 1
+        return Response({'queued': queued})
+
+    @action(detail=True, methods=['post'], url_path='promote-from-waiting')
+    def promote_from_waiting(self, request, pk=None):
+        enrollment = self.get_object()
+        if enrollment.status != 'waiting':
+            return Response({'error': 'الطالب ليس في قائمة الانتظار.'}, status=400)
+        enrollment.status = 'verified'
+        enrollment.save()
+        return Response(StudentEnrollmentSerializer(enrollment).data)
+
+    @action(detail=True, methods=['patch'], url_path='reset-password')
+    def reset_password(self, request, pk=None):
+        enrollment = self.get_object()
+        new_pwd = request.data.get('password', '')
+        if len(new_pwd) < 6:
+            return Response({'error': 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'}, status=400)
+        enrollment.student.set_password(new_pwd)
+        enrollment.student.save()
+        return Response({'message': 'تم تغيير كلمة المرور.'})
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
         user = request.user
         if _get_role(user) == 'admin':
-            qs = Student.objects
+            qs = StudentEnrollment.objects
         else:
-            qs = Student.objects.filter(program__in=user.managed_programs.all())
+            qs = StudentEnrollment.objects.filter(program__in=user.managed_programs.all())
 
         return Response({
             'total': qs.count(),
-            'verified': qs.filter(email_verified=True).count(),
+            'verified': qs.filter(student__email_verified=True).count(),
             'accepted': qs.filter(status='accepted').count(),
             'pending': qs.filter(status='review').count(),
             'waiting': qs.filter(status='waiting').count(),
@@ -328,7 +447,53 @@ class StudentViewSet(viewsets.ModelViewSet):
         })
 
 
+# ── Email verification (public) ───────────────────────────────────────────────
+
+class VerifyEmailView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        token = request.query_params.get('token')
+        if not token:
+            return Response({'error': 'الرمز مفقود.'}, status=400)
+        try:
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+        except jwt.ExpiredSignatureError:
+            return Response({'error': 'انتهت صلاحية رابط التفعيل.'}, status=400)
+        except jwt.InvalidTokenError:
+            return Response({'error': 'الرابط غير صالح.'}, status=400)
+
+        try:
+            student = Student.objects.get(id=payload['student_id'], email=payload['email'])
+        except Student.DoesNotExist:
+            return Response({'error': 'الطالب غير موجود.'}, status=400)
+
+        student.email_verified = True
+        student.save()
+
+        # Update all pending enrollments to 'verified' and generate codes
+        for enrollment in student.enrollments.filter(status='pending'):
+            enrollment.status = 'verified'
+            enrollment.save()  # triggers candidate_code generation in model.save()
+
+        return Response({'message': 'تم تفعيل البريد الإلكتروني بنجاح.'})
+
+
 # ── Student Panel (self-service) ──────────────────────────────────────────────
+
+def _get_student_from_token(request):
+    auth = request.META.get('HTTP_AUTHORIZATION', '')
+    if not auth.startswith('Student '):
+        return None
+    token = auth.split(' ', 1)[1]
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+        if payload.get('role') != 'student':
+            return None
+        return Student.objects.get(id=payload['student_id'])
+    except Exception:
+        return None
+
 
 class StudentLoginView(APIView):
     permission_classes = [permissions.AllowAny]
@@ -357,88 +522,155 @@ class StudentLoginView(APIView):
             'exp': datetime.now(tz=dt_timezone.utc) + timedelta(days=7),
         }, settings.SECRET_KEY, algorithm='HS256')
 
+        # Return first enrollment info for the login response
+        enrollment = student.enrollments.select_related('program').first()
         return Response({
             'token': token,
-            'student': StudentPublicSerializer(student).data,
+            'student': {
+                'id': str(student.id),
+                'full_name': student.full_name,
+                'email': student.email,
+                'status': enrollment.status if enrollment else 'pending',
+                'candidate_code': enrollment.candidate_code if enrollment else None,
+                'program_name': enrollment.program.name if enrollment else None,
+            },
         })
 
 
 class StudentMeView(APIView):
     permission_classes = [permissions.AllowAny]
 
-    def _get_student(self, request):
-        auth = request.META.get('HTTP_AUTHORIZATION', '')
-        if not auth.startswith('Student '):
-            return None
-        token = auth.split(' ', 1)[1]
-        try:
-            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
-            if payload.get('role') != 'student':
-                return None
-            return Student.objects.get(id=payload['student_id'])
-        except Exception:
-            return None
-
     def get(self, request):
-        student = self._get_student(request)
+        student = _get_student_from_token(request)
         if not student:
             return Response({'error': 'غير مصرح.'}, status=401)
 
         data = StudentSelfSerializer(student).data
-        if student.candidate_code and student.status in ('verified', 'review', 'interview', 'accepted'):
-            safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
-            filename = f"{safe_name} - {student.candidate_code}.pdf"
-            from urllib.parse import quote
-            data['pdf_url'] = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
+
+        # Add pdf_url per enrollment where applicable
+        enrollments = data.get('enrollments', [])
+        for i, enrollment in enumerate(enrollments):
+            if enrollment.get('status') in ('verified', 'review', 'interview', 'accepted') and enrollment.get('candidate_code'):
+                safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
+                filename = f"{safe_name} - {enrollment['candidate_code']}.pdf"
+                from urllib.parse import quote
+                enrollments[i]['pdf_url'] = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
+
         return Response(data)
 
     def patch(self, request):
-        student = self._get_student(request)
+        """Update interview date for a specific enrollment."""
+        student = _get_student_from_token(request)
         if not student:
             return Response({'error': 'غير مصرح.'}, status=401)
 
-        if student.status not in ('review',):
-            return Response({'error': 'لا يمكن تحديد موعد مقابلة في وضعك الحالي. يجب أن يكون ملفك قيد المراجعة.'}, status=400)
-
+        enrollment_id = request.data.get('enrollment_id')
         date_str = request.data.get('interview_date')
-        if not date_str:
-            return Response({'error': 'يرجى تحديد تاريخ المقابلة.'}, status=400)
+
+        if not enrollment_id or not date_str:
+            return Response({'error': 'enrollment_id و interview_date مطلوبان.'}, status=400)
+
+        try:
+            enrollment = student.enrollments.select_related('program').get(id=enrollment_id)
+        except StudentEnrollment.DoesNotExist:
+            return Response({'error': 'التسجيل غير موجود.'}, status=404)
+
+        if enrollment.status not in ('review',):
+            return Response({'error': 'لا يمكن تحديد موعد مقابلة في وضعك الحالي.'}, status=400)
 
         try:
             interview_dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
             if interview_dt.tzinfo is None:
-                from django.utils import timezone as tz
-                interview_dt = tz.make_aware(interview_dt)
+                interview_dt = timezone.make_aware(interview_dt)
         except ValueError:
             return Response({'error': 'صيغة التاريخ غير صحيحة.'}, status=400)
 
-        if student.program:
-            prog = student.program
-            if not (prog.registration_start <= interview_dt <= prog.registration_end):
-                start = prog.registration_start.strftime('%Y-%m-%d')
-                end = prog.registration_end.strftime('%Y-%m-%d')
-                return Response(
-                    {'error': f'يجب أن يكون موعد المقابلة ضمن فترة البرنامج ({start} → {end}).'},
-                    status=400
-                )
-            count = prog.interviews_on_date(interview_dt.date())
-            if count >= prog.max_interviews_per_day:
-                return Response(
-                    {'error': f'تم الوصول للحد الأقصى للمقابلات في هذا اليوم ({prog.max_interviews_per_day}). يرجى اختيار يوم آخر.'},
-                    status=400
-                )
+        prog = enrollment.program
+        err = _validate_interview_date(interview_dt, prog)
+        if err:
+            return Response({'error': err}, status=400)
+        count = prog.interviews_in_hour(interview_dt)
+        if count >= prog.max_interviews_per_day:
+            return Response(
+                {'error': f'هذه الساعة ممتلئة ({prog.max_interviews_per_day} مقابلة/ساعة). يرجى اختيار ساعة أخرى.'},
+                status=400,
+            )
 
-        student.interview_date = interview_dt
-        student.status = 'interview'
-        student.save()
+        enrollment.interview_date = interview_dt
+        enrollment.status = 'interview'
+        enrollment.save()
 
         from .tasks import send_interview_notification
-        send_interview_notification.delay(str(student.id))
+        send_interview_notification.delay(str(student.id), enrollment.id)
 
-        return Response(StudentSelfSerializer(student).data)
+        return Response(EnrollmentSelfSerializer(enrollment).data)
+
+    def put(self, request):
+        """Enroll student in a new program."""
+        student = _get_student_from_token(request)
+        if not student:
+            return Response({'error': 'غير مصرح.'}, status=401)
+
+        program_id = request.data.get('program_id')
+        interview_date_str = request.data.get('interview_date')
+        if not program_id:
+            return Response({'error': 'يرجى تحديد برنامج.'}, status=400)
+
+        try:
+            program = Program.objects.get(id=program_id)
+        except Program.DoesNotExist:
+            return Response({'error': 'البرنامج غير موجود.'}, status=400)
+
+        if not program.is_registration_open():
+            return Response({'error': 'التسجيل في هذا البرنامج مغلق حاليًا.'}, status=400)
+
+        if StudentEnrollment.objects.filter(student=student, program=program).exists():
+            return Response({'error': 'أنت مسجّل بالفعل في هذا البرنامج.'}, status=400)
+
+        interview_dt = None
+        if interview_date_str:
+            try:
+                interview_dt = datetime.fromisoformat(interview_date_str.replace('Z', '+00:00'))
+                if interview_dt.tzinfo is None:
+                    interview_dt = timezone.make_aware(interview_dt)
+            except ValueError:
+                return Response({'error': 'صيغة التاريخ غير صحيحة.'}, status=400)
+            err = _validate_interview_date(interview_dt, program)
+            if err:
+                return Response({'error': err}, status=400)
+
+        # Check capacity
+        registered = program.registered_count()
+        if registered >= program.max_registrations:
+            waiting = program.waiting_count()
+            if waiting >= program.max_waiting_list:
+                return Response({'error': 'البرنامج ممتلئ وقائمة الانتظار مكتملة.'}, status=400)
+            enrollment = StudentEnrollment.objects.create(
+                student=student, program=program, status='waiting', interview_date=interview_dt,
+            )
+            return Response({'enrolled': True, 'status': 'waiting', 'program_name': program.name,
+                             'enrollment': EnrollmentSelfSerializer(enrollment).data})
+
+        # Student is already logged in — email is already verified, no re-verification needed
+        enrollment = StudentEnrollment.objects.create(
+            student=student, program=program, status='verified', interview_date=interview_dt,
+        )
+        return Response({'enrolled': True, 'status': 'verified', 'program_name': program.name,
+                         'enrollment': EnrollmentSelfSerializer(enrollment).data})
 
 
-# ── Student Password Reset (self-service) ────────────────────────────────────
+class StudentProgramsView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        student = _get_student_from_token(request)
+        if not student:
+            return Response({'error': 'غير مصرح.'}, status=401)
+        enrollments = student.enrollments.select_related('program').order_by('-created_at')
+        return Response(EnrollmentSelfSerializer(enrollments, many=True).data)
+
+
+# ── Student Password Reset ────────────────────────────────────────────────────
 
 class StudentForgotPasswordView(APIView):
     permission_classes = [permissions.AllowAny]
@@ -450,7 +682,6 @@ class StudentForgotPasswordView(APIView):
         try:
             student = Student.objects.get(email=email)
         except Student.DoesNotExist:
-            # Return success even if email not found (security)
             return Response({'message': 'إذا كان البريد مسجّلاً، ستصل إليك رسالة إعادة تعيين كلمة المرور.'})
 
         payload = {
@@ -484,7 +715,7 @@ class StudentResetPasswordView(APIView):
         try:
             payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
         except jwt.ExpiredSignatureError:
-            return Response({'error': 'انتهت صلاحية رابط إعادة التعيين (ساعتان). يرجى الطلب مجدداً.'}, status=400)
+            return Response({'error': 'انتهت صلاحية رابط إعادة التعيين. يرجى الطلب مجدداً.'}, status=400)
         except jwt.InvalidTokenError:
             return Response({'error': 'الرابط غير صالح.'}, status=400)
 
@@ -498,7 +729,7 @@ class StudentResetPasswordView(APIView):
 
         student.set_password(new_password)
         student.save()
-        return Response({'message': 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.'})
+        return Response({'message': 'تم تغيير كلمة المرور بنجاح.'})
 
 
 # ── SMTP Settings ──────────────────────────────────────────────────────────────

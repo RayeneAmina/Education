@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Student, Program, UserProfile
+from .models import Student, Program, UserProfile, StudentEnrollment
 
 
 class ProgramSerializer(serializers.ModelSerializer):
@@ -22,6 +22,7 @@ class ProgramSerializer(serializers.ModelSerializer):
             'id', 'name', 'description',
             'registration_start', 'registration_end',
             'max_registrations', 'max_waiting_list', 'max_interviews_per_day',
+            'interview_start', 'interview_end',
             'is_active', 'imam_ids', 'imams_info',
             'registered_count', 'waiting_count', 'accepted_count',
             'interview_count', 'review_count', 'rejected_count',
@@ -38,13 +39,13 @@ class ProgramSerializer(serializers.ModelSerializer):
         return obj.accepted_count()
 
     def get_interview_count(self, obj):
-        return obj.students.filter(status='interview').count()
+        return obj.enrollments.filter(status='interview').count()
 
     def get_review_count(self, obj):
-        return obj.students.filter(status='review').count()
+        return obj.enrollments.filter(status='review').count()
 
     def get_rejected_count(self, obj):
-        return obj.students.filter(status='rejected').count()
+        return obj.enrollments.filter(status='rejected').count()
 
     def get_is_registration_open(self, obj):
         return obj.is_registration_open()
@@ -103,6 +104,74 @@ class ImamUserSerializer(serializers.ModelSerializer):
         return instance
 
 
+# ── Enrollment serializer (admin/imam) ────────────────────────────────────────
+
+STUDENT_FIELDS = [
+    'full_name', 'email', 'phone', 'gender', 'birth_date',
+    'birth_place', 'current_address', 'social_status', 'professional_status',
+    'education_level', 'university_major', 'quran_hizbs', 'previous_batches',
+    'email_verified', 'document',
+]
+
+
+class StudentEnrollmentSerializer(serializers.ModelSerializer):
+    # Enrollment fields
+    status_display = serializers.SerializerMethodField()
+    program_name = serializers.CharField(source='program.name', read_only=True)
+    program_registration_start = serializers.DateTimeField(source='program.registration_start', read_only=True)
+    program_registration_end = serializers.DateTimeField(source='program.registration_end', read_only=True)
+
+    # Student personal fields (read + write through)
+    student_id = serializers.UUIDField(source='student.id', read_only=True)
+    full_name = serializers.CharField(source='student.full_name', required=False)
+    email = serializers.EmailField(source='student.email', required=False)
+    phone = serializers.CharField(source='student.phone', required=False)
+    gender = serializers.CharField(source='student.gender', required=False)
+    birth_date = serializers.DateField(source='student.birth_date', required=False)
+    birth_place = serializers.CharField(source='student.birth_place', required=False, allow_blank=True, allow_null=True)
+    current_address = serializers.CharField(source='student.current_address', required=False, allow_blank=True, allow_null=True)
+    social_status = serializers.CharField(source='student.social_status', required=False, allow_blank=True, allow_null=True)
+    professional_status = serializers.CharField(source='student.professional_status', required=False, allow_blank=True, allow_null=True)
+    education_level = serializers.CharField(source='student.education_level', required=False)
+    university_major = serializers.CharField(source='student.university_major', required=False, allow_blank=True, allow_null=True)
+    quran_hizbs = serializers.IntegerField(source='student.quran_hizbs', required=False)
+    previous_batches = serializers.JSONField(source='student.previous_batches', required=False)
+    email_verified = serializers.BooleanField(source='student.email_verified', required=False)
+    document = serializers.FileField(source='student.document', required=False, allow_null=True)
+    student_created_at = serializers.DateTimeField(source='student.created_at', read_only=True)
+
+    class Meta:
+        model = StudentEnrollment
+        fields = [
+            'id', 'student_id',
+            'full_name', 'email', 'phone', 'gender', 'birth_date',
+            'birth_place', 'current_address', 'social_status', 'professional_status',
+            'education_level', 'university_major', 'quran_hizbs', 'previous_batches',
+            'email_verified', 'document', 'student_created_at',
+            'program', 'program_name', 'program_registration_start', 'program_registration_end',
+            'status', 'status_display', 'interview_date', 'candidate_code', 'score', 'notes',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['program', 'candidate_code', 'student_id', 'student_created_at']
+
+    def get_status_display(self, obj):
+        return obj.get_status_display()
+
+    def update(self, instance, validated_data):
+        student_data = validated_data.pop('student', {})
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if student_data:
+            student = instance.student
+            for attr, value in student_data.items():
+                setattr(student, attr, value)
+            student.save()
+        return instance
+
+
+# ── Registration serializer ───────────────────────────────────────────────────
+
 class StudentRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
     program_id = serializers.IntegerField(write_only=True)
@@ -114,7 +183,7 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
             'full_name', 'email', 'phone', 'gender', 'birth_date',
             'birth_place', 'current_address', 'social_status',
             'professional_status', 'education_level', 'university_major',
-            'quran_hizbs', 'center_programs', 'previous_batches', 'document',
+            'quran_hizbs', 'previous_batches', 'document',
             'password', 'program_id', 'interview_date',
         ]
         extra_kwargs = {
@@ -122,36 +191,58 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
         }
 
 
-class StudentPublicSerializer(serializers.ModelSerializer):
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
+# ── Public status check ───────────────────────────────────────────────────────
+
+class EnrollmentPublicSerializer(serializers.ModelSerializer):
+    status_display = serializers.SerializerMethodField()
     program_name = serializers.CharField(source='program.name', read_only=True)
+    full_name = serializers.CharField(source='student.full_name', read_only=True)
+    email = serializers.EmailField(source='student.email', read_only=True)
 
     class Meta:
-        model = Student
+        model = StudentEnrollment
         fields = [
             'id', 'full_name', 'email', 'status', 'status_display',
             'interview_date', 'candidate_code', 'program_name', 'created_at',
         ]
 
+    def get_status_display(self, obj):
+        return obj.get_status_display()
 
-class StudentAdminSerializer(serializers.ModelSerializer):
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+# ── Student self-view ─────────────────────────────────────────────────────────
+
+class EnrollmentSelfSerializer(serializers.ModelSerializer):
+    status_display = serializers.SerializerMethodField()
     program_name = serializers.CharField(source='program.name', read_only=True)
+    program_description = serializers.CharField(source='program.description', read_only=True)
     program_registration_start = serializers.DateTimeField(source='program.registration_start', read_only=True)
     program_registration_end = serializers.DateTimeField(source='program.registration_end', read_only=True)
+    program_max_interviews_per_day = serializers.IntegerField(source='program.max_interviews_per_day', read_only=True)
+    program_interview_start = serializers.DateTimeField(source='program.interview_start', read_only=True, allow_null=True, default=None)
+    program_interview_end = serializers.DateTimeField(source='program.interview_end', read_only=True, allow_null=True, default=None)
+    is_registration_open = serializers.SerializerMethodField()
 
     class Meta:
-        model = Student
-        exclude = ['password']
+        model = StudentEnrollment
+        fields = [
+            'id', 'program', 'program_name', 'program_description',
+            'program_registration_start', 'program_registration_end',
+            'program_interview_start', 'program_interview_end',
+            'program_max_interviews_per_day', 'is_registration_open',
+            'status', 'status_display', 'interview_date', 'candidate_code',
+            'score', 'notes', 'created_at',
+        ]
+
+    def get_status_display(self, obj):
+        return obj.get_status_display()
+
+    def get_is_registration_open(self, obj):
+        return obj.program.is_registration_open()
 
 
 class StudentSelfSerializer(serializers.ModelSerializer):
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
-    program_name = serializers.CharField(source='program.name', read_only=True, allow_null=True, default=None)
-    program_description = serializers.CharField(source='program.description', read_only=True, allow_null=True, default=None)
-    program_registration_start = serializers.DateTimeField(source='program.registration_start', read_only=True, allow_null=True, default=None)
-    program_registration_end = serializers.DateTimeField(source='program.registration_end', read_only=True, allow_null=True, default=None)
-    program_max_interviews_per_day = serializers.IntegerField(source='program.max_interviews_per_day', read_only=True, allow_null=True, default=None)
+    enrollments = EnrollmentSelfSerializer(many=True, read_only=True)
 
     class Meta:
         model = Student

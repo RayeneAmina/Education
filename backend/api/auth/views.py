@@ -6,7 +6,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.conf import settings
 from celery import chain
 
-from students.models import Student
+from students.models import Student, StudentEnrollment
 from students.tasks import generate_student_pdf, send_confirmation_email
 
 import jwt
@@ -62,28 +62,45 @@ class VerifyEmailTokenView(APIView):
         except Student.DoesNotExist:
             return Response({'error': 'البريد الإلكتروني غير مسجّل.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if student.email_verified and student.candidate_code:
-            safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
-            filename = f"{safe_name} - {student.candidate_code}.pdf"
-            from urllib.parse import quote
-            pdf_url = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
-            return Response({'verified': True, 'already_verified': True,
-                             'candidate_code': student.candidate_code, 'pdf_url': pdf_url})
+        if student.email_verified:
+            enrollment = student.enrollments.first()
+            if enrollment and enrollment.candidate_code:
+                safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
+                filename = f"{safe_name} - {enrollment.candidate_code}.pdf"
+                from urllib.parse import quote
+                pdf_url = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
+                return Response({'verified': True, 'already_verified': True,
+                                 'candidate_code': enrollment.candidate_code, 'pdf_url': pdf_url})
+            return Response({'verified': True, 'already_verified': True})
 
         student.email_verified = True
-        student.status = 'verified'
         student.save()
-        student.refresh_from_db()
 
-        chain(
-            generate_student_pdf.s(str(student.id)),
-            send_confirmation_email.s(str(student.id)),
-        ).delay()
+        # Update all pending enrollments to 'verified' and generate candidate codes
+        first_enrollment = None
+        for enrollment in student.enrollments.filter(status='pending'):
+            enrollment.status = 'verified'
+            enrollment.save()
+            if first_enrollment is None:
+                first_enrollment = enrollment
 
-        safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
-        filename = f"{safe_name} - {student.candidate_code}.pdf"
-        from urllib.parse import quote
-        pdf_url = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
+        if first_enrollment is None:
+            first_enrollment = student.enrollments.first()
 
-        return Response({'verified': True, 'already_verified': False,
-                         'candidate_code': student.candidate_code, 'pdf_url': pdf_url})
+        if first_enrollment:
+            first_enrollment.refresh_from_db()
+
+        if first_enrollment and first_enrollment.candidate_code:
+            chain(
+                generate_student_pdf.s(str(student.id), first_enrollment.id),
+                send_confirmation_email.s(str(student.id), first_enrollment.id),
+            ).delay()
+
+            safe_name = "".join([c for c in student.full_name if c.isalnum() or c in (' ', '-', '_')]).strip()
+            filename = f"{safe_name} - {first_enrollment.candidate_code}.pdf"
+            from urllib.parse import quote
+            pdf_url = f"{request.build_absolute_uri('/')}media/pdfs/{quote(filename)}"
+            return Response({'verified': True, 'already_verified': False,
+                             'candidate_code': first_enrollment.candidate_code, 'pdf_url': pdf_url})
+
+        return Response({'verified': True, 'already_verified': False, 'candidate_code': None})

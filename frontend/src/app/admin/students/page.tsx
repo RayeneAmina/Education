@@ -1,7 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Search, Calendar, CheckCircle, XCircle, Clock, Loader2, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Search, Calendar, XCircle, Loader2, Pencil, Trash2,
+  BookOpen, Mail, CheckSquare, Square, Bell,
+} from "lucide-react";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { PageShell, Toast } from "@/components/PageShell";
 import { apiClient } from "@/lib/api";
@@ -10,12 +13,12 @@ function toInputDT(iso: string) { return iso ? iso.slice(0, 16) : ''; }
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   pending:   { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
-  verified:  { label: 'مفعّل',      color: 'bg-blue-100 text-blue-700' },
-  waiting:   { label: 'انتظار',     color: 'bg-amber-100 text-amber-700' },
-  review:    { label: 'مراجعة',     color: 'bg-purple/10 text-purple' },
-  interview: { label: 'مقابلة',     color: 'bg-indigo-100 text-indigo-700' },
+  verified:  { label: 'مفعّل',      color: 'bg-blue-100 text-blue-700'       },
+  waiting:   { label: 'انتظار',     color: 'bg-amber-100 text-amber-700'     },
+  review:    { label: 'مراجعة',     color: 'bg-purple/10 text-purple'        },
+  interview: { label: 'مقابلة',     color: 'bg-indigo-100 text-indigo-700'   },
   accepted:  { label: 'مقبول',      color: 'bg-emerald-100 text-emerald-700' },
-  rejected:  { label: 'مرفوض',      color: 'bg-red-100 text-red-700' },
+  rejected:  { label: 'مرفوض',      color: 'bg-red-100 text-red-700'        },
 };
 
 const EDUCATION_LEVELS = ['الثالثة ثانوي', 'تعليم جامعي'];
@@ -27,11 +30,9 @@ const EMPTY_EDIT = {
   birth_date: '', birth_place: '', current_address: '',
   education_level: '', university_major: '', social_status: '',
   professional_status: '', quran_hizbs: 0,
-  center_programs: '', previous_batches: '',
-  status: '', notes: '', program: '',
+  status: '', notes: '',
 };
 
-// ─── Field helpers defined OUTSIDE component to avoid focus loss ───
 function F({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -43,25 +44,30 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
 function I(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30 ${props.className ?? ''}`} />;
 }
-function S(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+function Sel(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />;
 }
 
-export default function AdminStudentsPage() {
+function AdminStudentsPage() {
   const router = useRouter();
-  const [students, setStudents]     = useState<any[]>([]);
-  const [filtered, setFiltered]     = useState<any[]>([]);
-  const [programs, setPrograms]     = useState<any[]>([]);
-  const [search, setSearch]         = useState('');
-  const [statusFilter, setStatus]   = useState('');
-  const [selected, setSelected]     = useState<any | null>(null);
-  const [interviewDate, setIDate]   = useState('');
-  const [editOpen, setEditOpen]     = useState(false);
-  const [editData, setEditData]     = useState({ ...EMPTY_EDIT });
-  const [saving, setSaving]         = useState(false);
-  const [newPwd, setNewPwd]         = useState('');
-  const [pwdSaving, setPwdSaving]   = useState(false);
-  const [toast, setToast]           = useState<any>(null);
+  const searchParams = useSearchParams();
+
+  const [allStudents, setAllStudents]   = useState<any[]>([]);
+  const [programs, setPrograms]         = useState<any[]>([]);
+  const [programFilter, setProgramFilter] = useState<string>(searchParams.get('program') || '');
+  const [search, setSearch]             = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [checkedIds, setCheckedIds]     = useState<Set<number>>(new Set());
+  const [bulkStatus, setBulkStatus]     = useState('');
+  const [bulkLoading, setBulkLoading]   = useState(false);
+  const [selected, setSelected]         = useState<any | null>(null);
+  const [interviewDate, setIDate]       = useState('');
+  const [editOpen, setEditOpen]         = useState(false);
+  const [editData, setEditData]         = useState({ ...EMPTY_EDIT });
+  const [saving, setSaving]             = useState(false);
+  const [newPwd, setNewPwd]             = useState('');
+  const [pwdSaving, setPwdSaving]       = useState(false);
+  const [toast, setToast]               = useState<any>(null);
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("admin_token")}` } });
   const showToast = (type: "success" | "error", message: string) => {
@@ -76,43 +82,83 @@ export default function AdminStudentsPage() {
     apiClient.get("/api/programs/", auth()).then(r => setPrograms(r.data)).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    let f = students;
-    if (search) f = f.filter(s =>
-      s.full_name.includes(search) || s.email.includes(search) || (s.candidate_code || '').includes(search)
-    );
-    if (statusFilter) f = f.filter(s => s.status === statusFilter);
-    setFiltered(f);
-  }, [students, search, statusFilter]);
-
   const load = () =>
     apiClient.get("/api/students/", auth())
-      .then(r => { setStudents(r.data); setFiltered(r.data); })
+      .then(r => { setAllStudents(r.data); setCheckedIds(new Set()); })
       .catch(() => router.push("/admin/login"));
 
-  // ─── Approve / interview ───
-  const handleApprove = async (studentId: string, newStatus: string) => {
+  // Derived filtered list
+  const filtered = allStudents.filter(s => {
+    if (programFilter && String(s.program) !== String(programFilter)) return false;
+    if (statusFilter && s.status !== statusFilter) return false;
+    if (search && !s.full_name.includes(search) && !s.email.includes(search) && !(s.candidate_code || '').includes(search)) return false;
+    return true;
+  });
+
+  const selectedProgram = programs.find(p => String(p.id) === String(programFilter));
+  const allChecked = filtered.length > 0 && filtered.every(s => checkedIds.has(s.id));
+  const someChecked = checkedIds.size > 0;
+  const acceptedChecked = filtered.filter(s => checkedIds.has(s.id) && s.status === 'accepted').length;
+
+  const toggleCheck = (id: string) => {
+    setCheckedIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+  const toggleAll = () => {
+    if (allChecked) setCheckedIds(new Set());
+    else setCheckedIds(new Set(filtered.map(s => s.id)));
+  };
+
+  // ── Bulk status change ──
+  const handleBulkStatus = async () => {
+    if (!bulkStatus || checkedIds.size === 0) return;
+    setBulkLoading(true);
+    try {
+      const res = await apiClient.post('/api/students/bulk-status/', { ids: [...checkedIds], status: bulkStatus }, auth());
+      showToast('success', `تم تحديث حالة ${res.data.updated} طالب.`);
+      load(); setBulkStatus('');
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشلت العملية.'); }
+    finally { setBulkLoading(false); }
+  };
+
+  // ── Bulk notify accepted ──
+  const handleBulkNotify = async () => {
+    if (checkedIds.size === 0) return;
+    setBulkLoading(true);
+    try {
+      const res = await apiClient.post('/api/students/bulk-notify/', { ids: [...checkedIds] }, auth());
+      showToast('success', `تم إرسال الإشعار لـ ${res.data.queued} طالب مقبول.`);
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشل الإرسال.'); }
+    finally { setBulkLoading(false); }
+  };
+
+  // ── Single approve ──
+  const handleApprove = async (id: string, newStatus: string) => {
     setSaving(true);
     try {
-      await apiClient.patch(`/api/students/${studentId}/approve/`, { status: newStatus }, auth());
-      showToast("success", "تم تحديث الحالة.");
+      await apiClient.patch(`/api/students/${id}/approve/`, { status: newStatus }, auth());
+      showToast('success', 'تم تحديث الحالة.');
       load(); setSelected(null);
-    } catch (e: any) { showToast("error", e?.response?.data?.error || "فشلت العملية."); }
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشلت العملية.'); }
     finally { setSaving(false); }
   };
 
+  // ── Set interview ──
   const handleSetInterview = async () => {
     if (!selected || !interviewDate) return;
     setSaving(true);
     try {
       await apiClient.patch(`/api/students/${selected.id}/set-interview/`, { interview_date: interviewDate }, auth());
-      showToast("success", "تم تحديد موعد المقابلة وإرسال الإشعار.");
+      showToast('success', 'تم تحديد موعد المقابلة وإرسال الإشعار.');
       load(); setSelected(null);
-    } catch (e: any) { showToast("error", e?.response?.data?.error || "فشلت العملية."); }
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشلت العملية.'); }
     finally { setSaving(false); }
   };
 
-  // ─── Reset password ───
+  // ── Reset password ──
   const handleResetPassword = async () => {
     if (!selected || newPwd.length < 6) return;
     setPwdSaving(true);
@@ -124,7 +170,7 @@ export default function AdminStudentsPage() {
     finally { setPwdSaving(false); }
   };
 
-  // ─── Edit ───
+  // ── Edit ──
   const openEdit = (s: any) => {
     setEditData({
       full_name: s.full_name || '', email: s.email || '', phone: s.phone || '',
@@ -132,12 +178,9 @@ export default function AdminStudentsPage() {
       current_address: s.current_address || '', education_level: s.education_level || '',
       university_major: s.university_major || '', social_status: s.social_status || '',
       professional_status: s.professional_status || '', quran_hizbs: s.quran_hizbs || 0,
-      center_programs: s.center_programs || '', previous_batches: s.previous_batches || '',
       status: s.status || '', notes: s.notes || '',
-      program: s.program || '',
     });
-    setSelected(s);
-    setEditOpen(true);
+    setSelected(s); setEditOpen(true);
   };
 
   const handleEdit = async () => {
@@ -145,21 +188,21 @@ export default function AdminStudentsPage() {
     setSaving(true);
     try {
       await apiClient.patch(`/api/students/${selected.id}/`, editData, auth());
-      showToast("success", "تم تحديث بيانات الطالب.");
+      showToast('success', 'تم تحديث بيانات الطالب.');
       load(); setEditOpen(false); setSelected(null);
-    } catch (e: any) { showToast("error", e?.response?.data?.error || "فشل التحديث."); }
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشل التحديث.'); }
     finally { setSaving(false); }
   };
 
-  // ─── Delete ───
+  // ── Delete ──
   const handleDelete = async (s: any) => {
-    if (!confirm(`هل أنت متأكد من حذف الطالب "${s.full_name}"؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+    if (!confirm(`هل أنت متأكد من حذف تسجيل "${s.full_name}" من هذا البرنامج؟`)) return;
     setSaving(true);
     try {
       await apiClient.delete(`/api/students/${s.id}/`, auth());
-      showToast("success", "تم حذف الطالب.");
+      showToast('success', 'تم حذف التسجيل.');
       load();
-    } catch (e: any) { showToast("error", "فشل الحذف."); }
+    } catch { showToast('error', 'فشل الحذف.'); }
     finally { setSaving(false); }
   };
 
@@ -168,27 +211,99 @@ export default function AdminStudentsPage() {
   return (
     <PageShell sidebar={<AdminSidebar />} title="الطلاب">
       <Toast toast={toast} />
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-black text-neutral-900">الطلاب</h1>
-          <p className="text-neutral-500 text-sm">إجمالي: {students.length} طالب</p>
-        </div>
+
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-black text-neutral-900">الطلاب</h1>
+        <p className="text-neutral-500 text-sm">
+          {selectedProgram ? `برنامج: ${selectedProgram.name}` : 'جميع البرامج'} — {filtered.length} طالب
+        </p>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-[20px] border border-neutral-200 mb-4 p-4 flex flex-col sm:flex-row gap-3">
+      {/* Program tabs */}
+      <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
+        <button
+          onClick={() => { setProgramFilter(''); setCheckedIds(new Set()); }}
+          className={`flex-shrink-0 px-4 py-2 rounded-xl font-bold text-sm transition ${
+            !programFilter ? 'bg-purple text-white' : 'bg-white border border-neutral-200 text-neutral-500 hover:bg-neutral-50'
+          }`}>
+          الكل ({allStudents.length})
+        </button>
+        {programs.map(p => {
+          const count = allStudents.filter(s => String(s.program) === String(p.id)).length;
+          return (
+            <button key={p.id}
+              onClick={() => { setProgramFilter(String(p.id)); setCheckedIds(new Set()); }}
+              className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm transition ${
+                String(programFilter) === String(p.id)
+                  ? 'bg-purple text-white'
+                  : 'bg-white border border-neutral-200 text-neutral-500 hover:bg-neutral-50'
+              }`}>
+              <BookOpen size={13} />{p.name} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Program stats banner */}
+      {selectedProgram && (
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
+          {[
+            { v: selectedProgram.registered_count, l: 'مسجّل',  c: 'text-blue-600',    b: 'bg-blue-50'    },
+            { v: selectedProgram.waiting_count,    l: 'انتظار', c: 'text-amber-600',   b: 'bg-amber-50'   },
+            { v: selectedProgram.review_count,     l: 'مراجعة', c: 'text-purple',      b: 'bg-purple/10'  },
+            { v: selectedProgram.interview_count,  l: 'مقابلة', c: 'text-indigo-600',  b: 'bg-indigo-50'  },
+            { v: selectedProgram.accepted_count,   l: 'مقبول',  c: 'text-emerald-600', b: 'bg-emerald-50' },
+            { v: selectedProgram.rejected_count,   l: 'مرفوض',  c: 'text-red-500',     b: 'bg-red-50'     },
+          ].map(({ v, l, c, b }) => (
+            <div key={l} className={`${b} rounded-xl p-2.5 text-center`}>
+              <p className={`text-xl font-black ${c}`}>{v ?? 0}</p>
+              <p className="text-xs text-neutral-400 font-bold">{l}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Search + status filter */}
+      <div className="bg-white rounded-[20px] border border-neutral-200 mb-3 p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input value={search} onChange={e => setSearch(e.target.value)}
             placeholder="ابحث بالاسم أو البريد أو الرمز..."
             className="w-full pr-9 pl-4 py-2 border border-neutral-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
         </div>
-        <select value={statusFilter} onChange={e => setStatus(e.target.value)}
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
           className="border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30">
           <option value="">كل الحالات</option>
           {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
       </div>
+
+      {/* Bulk action bar */}
+      {someChecked && (
+        <div className="bg-purple/5 border border-purple/20 rounded-[16px] p-3 mb-3 flex flex-wrap items-center gap-3" dir="rtl">
+          <span className="text-sm font-black text-purple">{checkedIds.size} محدد</span>
+          <div className="flex items-center gap-2 flex-1 flex-wrap">
+            <select value={bulkStatus} onChange={e => setBulkStatus(e.target.value)}
+              className="border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none flex-1 min-w-[140px]">
+              <option value="">تغيير الحالة إلى...</option>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+            <button onClick={handleBulkStatus} disabled={!bulkStatus || bulkLoading}
+              className="flex items-center gap-1.5 px-4 py-2 bg-purple text-white rounded-xl font-bold text-sm disabled:opacity-60 transition hover:bg-purple/90">
+              {bulkLoading ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
+              تطبيق
+            </button>
+            {acceptedChecked > 0 && (
+              <button onClick={handleBulkNotify} disabled={bulkLoading}
+                className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm disabled:opacity-60 transition hover:bg-emerald-700">
+                {bulkLoading ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
+                إشعار المقبولين ({acceptedChecked})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white rounded-[20px] border border-neutral-200 overflow-hidden">
@@ -196,6 +311,11 @@ export default function AdminStudentsPage() {
           <table className="w-full text-sm" dir="rtl">
             <thead className="bg-neutral-50 border-b border-neutral-200">
               <tr>
+                <th className="px-3 py-3 w-10">
+                  <button onClick={toggleAll} className="text-neutral-400 hover:text-purple transition">
+                    {allChecked ? <CheckSquare size={16} className="text-purple" /> : <Square size={16} />}
+                  </button>
+                </th>
                 {['الاسم', 'البريد الإلكتروني', 'البرنامج', 'الحالة', 'الرمز', 'تاريخ التسجيل', 'إجراءات'].map(h =>
                   <th key={h} className="px-4 py-3 text-right text-xs font-black text-neutral-500">{h}</th>
                 )}
@@ -203,7 +323,12 @@ export default function AdminStudentsPage() {
             </thead>
             <tbody className="divide-y divide-neutral-100">
               {filtered.map(s => (
-                <tr key={s.id} className="hover:bg-neutral-50 transition-colors">
+                <tr key={s.id} className={`hover:bg-neutral-50 transition-colors ${checkedIds.has(s.id) ? 'bg-purple/5' : ''}`}>
+                  <td className="px-3 py-3">
+                    <button onClick={() => toggleCheck(s.id)} className="text-neutral-400 hover:text-purple transition">
+                      {checkedIds.has(s.id) ? <CheckSquare size={16} className="text-purple" /> : <Square size={16} />}
+                    </button>
+                  </td>
                   <td className="px-4 py-3 font-bold text-neutral-900">{s.full_name}</td>
                   <td className="px-4 py-3 text-neutral-500 text-xs">{s.email}</td>
                   <td className="px-4 py-3 text-neutral-500 text-xs">{s.program_name || '—'}</td>
@@ -213,7 +338,7 @@ export default function AdminStudentsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-neutral-500 font-mono text-xs">{s.candidate_code || '—'}</td>
-                  <td className="px-4 py-3 text-neutral-400 text-xs">{new Date(s.created_at).toLocaleDateString('ar')}</td>
+                  <td className="px-4 py-3 text-neutral-400 text-xs">{new Date(s.student_created_at || s.created_at).toLocaleDateString('ar')}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <button onClick={() => { setSelected(s); setIDate(s.interview_date ? s.interview_date.slice(0, 16) : ''); setEditOpen(false); }}
@@ -238,37 +363,51 @@ export default function AdminStudentsPage() {
         </div>
       </div>
 
-      {/* ── Manage modal (approve + interview) ── */}
+      {/* ── Manage modal ── */}
       {selected && !editOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" dir="rtl">
-          <div className="bg-white rounded-[24px] w-full max-w-md p-6 space-y-5">
+          <div className="bg-white rounded-[24px] w-full max-w-md p-6 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="text-lg font-black text-neutral-900">{selected.full_name}</h2>
                 <p className="text-sm text-neutral-500">{selected.email}</p>
+                <p className="text-xs text-neutral-400">{selected.program_name || '—'}</p>
               </div>
               <button onClick={() => setSelected(null)}><XCircle size={20} className="text-neutral-400" /></button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {[['review', 'مراجعة'], ['accepted', 'قبول'], ['rejected', 'رفض'], ['waiting', 'انتظار']].map(([s, l]) => (
-                <button key={s} onClick={() => handleApprove(selected.id, s)} disabled={saving}
-                  className={`px-4 py-2 rounded-xl font-bold text-sm transition disabled:opacity-60 ${
-                    s === 'accepted' ? 'bg-emerald-500 text-white hover:bg-emerald-600' :
-                    s === 'rejected' ? 'bg-red-500 text-white hover:bg-red-600' :
-                    s === 'review'   ? 'bg-purple text-white hover:bg-purple/90' :
-                    'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                  }`}>{l}</button>
-              ))}
+
+            {/* Status buttons */}
+            <div>
+              <p className="text-xs font-black text-neutral-400 mb-2">تغيير الحالة</p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ['review',    'مراجعة',  'bg-purple text-white hover:bg-purple/90'],
+                  ['accepted',  'قبول',    'bg-emerald-500 text-white hover:bg-emerald-600'],
+                  ['rejected',  'رفض',     'bg-red-500 text-white hover:bg-red-600'],
+                  ['waiting',   'انتظار',  'bg-amber-100 text-amber-700 hover:bg-amber-200'],
+                  ['interview', 'مقابلة',  'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
+                ].map(([s, l, cls]) => (
+                  <button key={s} onClick={() => handleApprove(selected.id, s)} disabled={saving}
+                    className={`px-3 py-2 rounded-xl font-bold text-sm transition disabled:opacity-60 ${cls}`}>{l}</button>
+                ))}
+              </div>
             </div>
+
+            {/* Interview date */}
             <div className="border-t border-neutral-100 pt-4">
               <p className="text-sm font-bold text-neutral-600 mb-2">تحديد موعد المقابلة</p>
+              {selected.interview_date && (
+                <p className="text-xs text-indigo-600 font-bold mb-2">
+                  📅 الموعد الحالي: {new Date(selected.interview_date).toLocaleString('ar')}
+                </p>
+              )}
               <input type="datetime-local" value={interviewDate} onChange={e => setIDate(e.target.value)}
-                min={selected.program_registration_start ? toInputDT(selected.program_registration_start) : undefined}
-                max={selected.program_registration_end ? toInputDT(selected.program_registration_end) : undefined}
+                min={toInputDT(selected.program_interview_start || selected.program_registration_start || '')}
+                max={toInputDT(selected.program_interview_end || selected.program_registration_end || '')}
                 className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30 mb-1" />
-              {selected.program_registration_start && (
+              {(selected.program_interview_start || selected.program_registration_start) && (
                 <p className="text-xs text-neutral-400 mb-3">
-                  ضمن فترة البرنامج: {toInputDT(selected.program_registration_start)} ← {toInputDT(selected.program_registration_end)}
+                  فترة المقابلات: {toInputDT(selected.program_interview_start || selected.program_registration_start)} ← {toInputDT(selected.program_interview_end || selected.program_registration_end)}
                 </p>
               )}
               <button onClick={handleSetInterview} disabled={saving || !interviewDate}
@@ -276,6 +415,20 @@ export default function AdminStudentsPage() {
                 {saving ? <Loader2 size={15} className="animate-spin" /> : <Calendar size={15} />}
                 تحديد الموعد وإرسال الإشعار
               </button>
+            </div>
+
+            {/* Reset password */}
+            <div className="border-t border-neutral-100 pt-4">
+              <p className="text-sm font-bold text-neutral-600 mb-2">إعادة تعيين كلمة المرور</p>
+              <div className="flex gap-2">
+                <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)}
+                  placeholder="كلمة مرور جديدة (6 أحرف+)"
+                  className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
+                <button onClick={handleResetPassword} disabled={pwdSaving || newPwd.length < 6}
+                  className="px-4 py-2 bg-neutral-800 text-white rounded-xl font-bold text-sm disabled:opacity-50 hover:bg-neutral-900 transition">
+                  {pwdSaving ? <Loader2 size={14} className="animate-spin" /> : 'تعيين'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -291,53 +444,47 @@ export default function AdminStudentsPage() {
                 <XCircle size={20} className="text-neutral-400" />
               </button>
             </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <F label="الاسم الكامل"><I value={editData.full_name} onChange={ed('full_name')} /></F>
               <F label="البريد الإلكتروني"><I type="email" value={editData.email} onChange={ed('email')} /></F>
               <F label="رقم الهاتف"><I value={editData.phone} onChange={ed('phone')} /></F>
               <F label="الجنس">
-                <S value={editData.gender} onChange={ed('gender')}>
+                <Sel value={editData.gender} onChange={ed('gender')}>
                   <option value="">—</option>
                   <option value="ذكر">ذكر</option>
                   <option value="أنثى">أنثى</option>
-                </S>
+                </Sel>
               </F>
               <F label="تاريخ الازدياد"><I type="date" value={editData.birth_date} onChange={ed('birth_date')} /></F>
               <F label="مكان الازدياد"><I value={editData.birth_place} onChange={ed('birth_place')} /></F>
-              <F label="عنوان الإقامة" ><I value={editData.current_address} onChange={ed('current_address')} /></F>
+              <F label="عنوان الإقامة"><I value={editData.current_address} onChange={ed('current_address')} /></F>
               <F label="المستوى الدراسي">
-                <S value={editData.education_level} onChange={ed('education_level')}>
+                <Sel value={editData.education_level} onChange={ed('education_level')}>
                   <option value="">—</option>
                   {EDUCATION_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-                </S>
+                </Sel>
               </F>
               <F label="التخصص الجامعي"><I value={editData.university_major} onChange={ed('university_major')} /></F>
               <F label="الحالة الاجتماعية">
-                <S value={editData.social_status} onChange={ed('social_status')}>
+                <Sel value={editData.social_status} onChange={ed('social_status')}>
                   <option value="">—</option>
                   {SOCIAL_STATUSES.map(l => <option key={l} value={l}>{l}</option>)}
-                </S>
+                </Sel>
               </F>
               <F label="الحالة المهنية">
-                <S value={editData.professional_status} onChange={ed('professional_status')}>
+                <Sel value={editData.professional_status} onChange={ed('professional_status')}>
                   <option value="">—</option>
                   {PROF_STATUSES.map(l => <option key={l} value={l}>{l}</option>)}
-                </S>
+                </Sel>
               </F>
               <F label="عدد الأحزاب المحفوظة">
                 <I type="number" min={0} max={60} value={editData.quran_hizbs} onChange={ed('quran_hizbs')} />
               </F>
-              <F label="البرنامج">
-                <S value={editData.program} onChange={ed('program')}>
-                  <option value="">— بدون برنامج —</option>
-                  {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </S>
-              </F>
+
               <F label="الحالة">
-                <S value={editData.status} onChange={ed('status')}>
+                <Sel value={editData.status} onChange={ed('status')}>
                   {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                </S>
+                </Sel>
               </F>
               <div className="sm:col-span-2">
                 <F label="ملاحظات الإدارة">
@@ -347,7 +494,6 @@ export default function AdminStudentsPage() {
                 </F>
               </div>
             </div>
-
             <div className="flex gap-3 mt-6 pt-4 border-t border-neutral-100">
               <button onClick={handleEdit} disabled={saving}
                 className="flex-1 flex items-center justify-center gap-2 bg-purple text-white py-3 rounded-xl font-bold text-sm hover:bg-purple/90 disabled:opacity-60 transition">
@@ -363,5 +509,13 @@ export default function AdminStudentsPage() {
         </div>
       )}
     </PageShell>
+  );
+}
+
+export default function AdminStudentsPageWrapper() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-10 h-10 border-4 border-purple border-t-transparent rounded-full animate-spin" /></div>}>
+      <AdminStudentsPage />
+    </Suspense>
   );
 }

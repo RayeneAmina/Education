@@ -11,9 +11,11 @@ class Program(models.Model):
     description = models.TextField(blank=True, verbose_name="الوصف")
     registration_start = models.DateTimeField(verbose_name="بداية التسجيل")
     registration_end = models.DateTimeField(verbose_name="نهاية التسجيل")
+    interview_start = models.DateTimeField(null=True, blank=True, verbose_name="بداية فترة المقابلات")
+    interview_end = models.DateTimeField(null=True, blank=True, verbose_name="نهاية فترة المقابلات")
     max_registrations = models.IntegerField(default=100, verbose_name="الحد الأقصى للتسجيلات")
     max_waiting_list = models.IntegerField(default=50, verbose_name="الحد الأقصى لقائمة الانتظار")
-    max_interviews_per_day = models.IntegerField(default=10, verbose_name="الحد الأقصى للمقابلات يوميًا")
+    max_interviews_per_day = models.IntegerField(default=10, verbose_name="الحد الأقصى للمقابلات في الساعة")
     imams = models.ManyToManyField(User, blank=True, related_name='managed_programs', verbose_name="الأئمة المسؤولون")
     is_active = models.BooleanField(default=True, verbose_name="نشط")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -23,20 +25,29 @@ class Program(models.Model):
         ordering = ['-created_at']
 
     def registered_count(self):
-        return self.students.filter(status__in=['verified', 'review', 'interview', 'accepted']).count()
+        return self.enrollments.filter(status__in=['verified', 'review', 'interview', 'accepted']).count()
 
     def waiting_count(self):
-        return self.students.filter(status='waiting').count()
+        return self.enrollments.filter(status='waiting').count()
 
     def accepted_count(self):
-        return self.students.filter(status='accepted').count()
+        return self.enrollments.filter(status='accepted').count()
 
     def is_registration_open(self):
         now = timezone.now()
         return self.is_active and self.registration_start <= now <= self.registration_end
 
     def interviews_on_date(self, date):
-        return self.students.filter(interview_date__date=date).count()
+        return self.enrollments.filter(interview_date__date=date).count()
+
+    def interviews_in_hour(self, dt):
+        """Count enrollments whose interview falls in the same calendar hour as dt."""
+        return self.enrollments.filter(
+            interview_date__year=dt.year,
+            interview_date__month=dt.month,
+            interview_date__day=dt.day,
+            interview_date__hour=dt.hour,
+        ).count()
 
     def __str__(self):
         return self.name
@@ -58,19 +69,7 @@ class UserProfile(models.Model):
 class Student(models.Model):
     GENDER_CHOICES = [('ذكر', 'ذكر'), ('أنثى', 'أنثى')]
 
-    STATUS_CHOICES = [
-        ('pending', 'قيد التحقق'),
-        ('verified', 'تم التحقق من البريد'),
-        ('waiting', 'قائمة الانتظار'),
-        ('review', 'قيد المراجعة'),
-        ('interview', 'تم تحديد المقابلة'),
-        ('accepted', 'مقبول'),
-        ('rejected', 'مرفوض'),
-    ]
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    program = models.ForeignKey(Program, on_delete=models.SET_NULL, null=True, blank=True,
-                                related_name='students', verbose_name="البرنامج")
     full_name = models.CharField(max_length=255, verbose_name="الاسم واللقب")
     email = models.EmailField(verbose_name="البريد الإلكتروني", unique=True)
     password = models.CharField(max_length=255, blank=True, verbose_name="كلمة المرور")
@@ -84,16 +83,10 @@ class Student(models.Model):
     education_level = models.CharField(max_length=100, verbose_name="المستوى العلمي")
     university_major = models.CharField(max_length=255, null=True, blank=True, verbose_name="التخصص الجامعي")
     quran_hizbs = models.IntegerField(default=0, verbose_name="عدد الأحزاب المحفوظة")
-    center_programs = models.JSONField(default=list, verbose_name="البرامج المشارك فيها")
     previous_batches = models.JSONField(default=list, verbose_name="المشاركة في الدفعات السابقة")
 
     email_verified = models.BooleanField(default=False, verbose_name="البريد الإلكتروني مفعل")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="الحالة")
-    interview_date = models.DateTimeField(null=True, blank=True, verbose_name="موعد المقابلة")
-    candidate_code = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="رمز المترشح")
-    score = models.IntegerField(null=True, blank=True, verbose_name="النتيجة")
     document = models.FileField(upload_to='documents/', null=True, blank=True, verbose_name="الوثائق")
-    notes = models.TextField(blank=True, verbose_name="ملاحظات")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -103,24 +96,62 @@ class Student(models.Model):
     def check_password(self, raw_password):
         return django_check_password(raw_password, self.password)
 
+    def __str__(self):
+        return self.full_name
+
+
+STATUS_CHOICES = [
+    ('pending', 'قيد التحقق'),
+    ('verified', 'تم التحقق من البريد'),
+    ('waiting', 'قائمة الانتظار'),
+    ('review', 'قيد المراجعة'),
+    ('interview', 'تم تحديد المقابلة'),
+    ('accepted', 'مقبول'),
+    ('rejected', 'مرفوض'),
+]
+
+
+class StudentEnrollment(models.Model):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='enrollments',
+                                verbose_name="الطالب")
+    program = models.ForeignKey(Program, on_delete=models.CASCADE, related_name='enrollments',
+                                verbose_name="البرنامج")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending',
+                              verbose_name="الحالة")
+    interview_date = models.DateTimeField(null=True, blank=True, verbose_name="موعد المقابلة")
+    candidate_code = models.CharField(max_length=20, unique=True, null=True, blank=True,
+                                      verbose_name="رمز المترشح")
+    score = models.IntegerField(null=True, blank=True, verbose_name="النتيجة")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "تسجيل"
+        unique_together = [('student', 'program')]
+        ordering = ['-created_at']
+
     def generate_candidate_code(self):
         year = timezone.now().strftime("%y")
         charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         for _ in range(10):
             suffix = "".join(secrets.choice(charset) for _ in range(5))
             code = f"YW{year}-{suffix}"
-            if not Student.objects.filter(candidate_code=code).exists():
+            if not StudentEnrollment.objects.filter(candidate_code=code).exists():
                 return code
         suffix = "".join(secrets.choice(charset) for _ in range(8))
         return f"YW{year}-{suffix}"
 
     def save(self, *args, **kwargs):
-        if self.email_verified and not self.candidate_code and self.status == 'verified':
+        if self.student.email_verified and not self.candidate_code and self.status == 'verified':
             self.candidate_code = self.generate_candidate_code()
         super().save(*args, **kwargs)
 
+    def get_status_display(self):
+        return dict(STATUS_CHOICES).get(self.status, self.status)
+
     def __str__(self):
-        return self.full_name
+        return f"{self.student.full_name} — {self.program.name}"
 
 
 class SMTPConfig(models.Model):

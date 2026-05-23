@@ -49,6 +49,22 @@ services:
       - db
     restart: unless-stopped
 
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: celery_beat
+    command: celery -A core beat -l info
+    volumes:
+      - ./backend:/app
+    env_file:
+      - .env
+    depends_on:
+      - backend
+      - redis
+      - db
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend

@@ -173,6 +173,13 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
 
+CELERY_BEAT_SCHEDULE = {
+    'mark-absent-students-hourly': {
+        'task': 'students.tasks.mark_absent_students',
+        'schedule': 3600,  # every hour
+    },
+}
+
 # Email Settings — config is stored in SMTPConfig DB model (seeded from env vars on first run)
 EMAIL_BACKEND = 'students.backends.DynamicSMTPBackend'
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')

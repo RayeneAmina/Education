@@ -14,6 +14,7 @@ import institutionLogo from "@/images/institution_logo.png";
 import { AnimatedInput, AnimatedSelect, AnimatedCheckbox, AnimatedButton } from "@/components/AnimatedFormControls";
 import { useToast } from "@/components/Toast";
 import { apiClient, translateErrorMessage } from "@/lib/api";
+import { validateInterviewTime, slotLabel } from "@/lib/interviewSlot";
 
 const arabicRegex = /^[\u0600-\u06FF\s]+$/;
 
@@ -67,13 +68,14 @@ export default function GuidedRegistrationPage() {
   const [floatingMessage, setFloatingMessage] = useState<string | null>(null);
   const [showFloatingHelper, setShowFloatingHelper] = useState(false);
   const helperTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const [programs, setPrograms] = useState<{id: number; name: string; description: string; registration_start: string; registration_end: string; max_registrations: number; registered_count: number; waiting_count: number; max_waiting_list: number}[]>([]);
+  const [programs, setPrograms] = useState<{id: number; name: string; description: string; registration_start: string; registration_end: string; interview_start?: string; interview_end?: string; max_registrations: number; registered_count: number; waiting_count: number; max_waiting_list: number}[]>([]);
   const [programsLoading, setProgramsLoading] = useState(true);
   const [programSelected, setProgramSelected] = useState(false);
   const [programId, setProgramId] = useState<number | null>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [interviewDate, setInterviewDate] = useState('');
+  const [interviewTimeError, setInterviewTimeError] = useState('');
 
   const router = useRouter();
   const toast = useToast();
@@ -165,6 +167,10 @@ export default function GuidedRegistrationPage() {
     setError(null);
     try {
       const values = watch();
+      if (interviewDate && validateInterviewTime(interviewDate)) {
+        setInterviewTimeError(validateInterviewTime(interviewDate) || '');
+        return;
+      }
       if (!interviewDate) {
         toast.error('يرجى تحديد موعد المقابلة المفضل.');
         setLoading(false);
@@ -425,8 +431,8 @@ export default function GuidedRegistrationPage() {
               {/* Interview date */}
               {(() => {
                 const prog = programs.find(p => p.id === programId);
-                const minDT = prog ? prog.registration_start.slice(0, 16) : undefined;
-                const maxDT = prog ? prog.registration_end.slice(0, 16) : undefined;
+                const minDT = prog ? (prog.interview_start || prog.registration_start).slice(0, 16) : undefined;
+                const maxDT = prog ? (prog.interview_end || prog.registration_end).slice(0, 16) : undefined;
                 return (
                   <div>
                     <label className="block text-sm font-bold text-neutral-700 mb-1.5">
@@ -436,15 +442,25 @@ export default function GuidedRegistrationPage() {
                     <input
                       type="datetime-local"
                       value={interviewDate}
-                      onChange={e => setInterviewDate(e.target.value)}
+                      onChange={e => {
+                        setInterviewDate(e.target.value);
+                        setInterviewTimeError(validateInterviewTime(e.target.value) || '');
+                      }}
                       min={minDT}
                       max={maxDT}
-                      className="w-full border-2 border-neutral-200 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none focus:border-purple transition"
+                      className={`w-full border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition ${interviewTimeError ? 'border-red-400 focus:border-red-400' : 'border-neutral-200 focus:border-purple'}`}
                       required
                     />
+                    <p className="text-xs text-amber-600 font-bold mt-1">الساعات المتاحة: 08:30 — 12:30</p>
+                    {interviewDate && !interviewTimeError && slotLabel(interviewDate) && (
+                      <p className="text-xs text-indigo-600 font-bold mt-1">الفترة المختارة: {slotLabel(interviewDate)}</p>
+                    )}
+                    {interviewTimeError && (
+                      <p className="text-xs text-red-500 font-bold mt-1">{interviewTimeError}</p>
+                    )}
                     {prog && (
                       <p className="text-xs text-neutral-400 mt-1 font-medium">
-                        يجب أن يكون الموعد بين {prog.registration_start.slice(0,10)} و {prog.registration_end.slice(0,10)}
+                        فترة المقابلات: {(prog.interview_start || prog.registration_start).slice(0,10)} — {(prog.interview_end || prog.registration_end).slice(0,10)}
                       </p>
                     )}
                   </div>

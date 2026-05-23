@@ -8,7 +8,7 @@ const adminNav = [
   { href: "/admin/programs", label: "البرامج", icon: BookOpen },
   { href: "/admin/students", label: "الطلاب", icon: Users },
   { href: "/admin/users", label: "الأئمة", icon: UserCog },
-  { href: "/admin/settings", label: "إعدادات البريد", icon: Settings },
+  { href: "/admin/settings", label: "إعدادات", icon: Settings },
 ];
 
 export function AdminSidebar({ onClose }: { onClose?: () => void }) {

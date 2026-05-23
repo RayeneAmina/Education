@@ -216,11 +216,15 @@ class StudentViewSet(viewsets.ModelViewSet):
                 if err:
                     return Response({'error': err}, status=400)
 
-        # Upsert student (personal info)
-        student = Student.objects.filter(email=email).first()
-        if not student:
-            student = Student(email=email)
+        # Block re-registration for existing accounts — must use student space
+        existing_student = Student.objects.filter(email=email).first()
+        if existing_student:
+            return Response(
+                {'error': 'هذا البريد الإلكتروني مسجّل مسبقاً. يرجى تسجيل الدخول من فضاء الطالب لإدارة تسجيلاتك.', 'redirect_login': True},
+                status=400,
+            )
 
+        student = Student(email=email)
         for field, value in data.items():
             if field in ('password', 'program_id', 'interview_date'):
                 continue

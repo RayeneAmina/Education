@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Hourglass, Plus, X, Loader2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
-import { validateInterviewTime, slotLabel } from "@/lib/interviewSlot";
+import { validateInterviewTime, slotLabel, buildInterviewValue, VALID_HOURS } from "@/lib/interviewSlot";
 import { PageShell } from "@/components/PageShell";
 import { StudentSidebar } from "@/components/StudentSidebar";
 
@@ -23,7 +23,9 @@ export default function StudentProgramsPage() {
   const [openPrograms, setOpenPrograms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrollProgram, setEnrollProgram] = useState<any | null>(null);
-  const [enrollDate, setEnrollDate] = useState('');
+  const [enrollDatePart, setEnrollDatePart] = useState('');
+  const [enrollHour, setEnrollHour] = useState<number | ''>('');
+  const enrollDate = enrollDatePart && enrollHour !== '' ? buildInterviewValue(enrollDatePart, enrollHour as number) : '';
   const [enrollLoading, setEnrollLoading] = useState(false);
   const [enrollError, setEnrollError] = useState('');
   const [toast, setToast] = useState('');
@@ -57,7 +59,8 @@ export default function StudentProgramsPage() {
 
   const openEnrollModal = (program: any) => {
     setEnrollProgram(program);
-    setEnrollDate('');
+    setEnrollDatePart('');
+    setEnrollHour('');
     setEnrollError('');
   };
 
@@ -197,22 +200,25 @@ export default function StudentProgramsPage() {
               <label className="block text-xs font-black text-neutral-500 mb-1">
                 موعد المقابلة المفضّل (اختياري)
               </label>
-              <input type="datetime-local" value={enrollDate} onChange={e => {
-                setEnrollDate(e.target.value);
-                const err = validateInterviewTime(e.target.value);
-                if (err) setEnrollError(err);
-                else setEnrollError('');
-              }}
-                min={(enrollProgram.interview_start || enrollProgram.registration_start).slice(0, 16)}
-                max={(enrollProgram.interview_end || enrollProgram.registration_end).slice(0, 16)}
-                className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+              <div className="flex gap-2">
+                <input type="date" value={enrollDatePart} onChange={e => setEnrollDatePart(e.target.value)}
+                  min={(enrollProgram.interview_start || enrollProgram.registration_start).slice(0, 10)}
+                  max={(enrollProgram.interview_end || enrollProgram.registration_end).slice(0, 10)}
+                  className="flex-1 border border-neutral-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                <select value={enrollHour} onChange={e => setEnrollHour(Number(e.target.value))}
+                  className="border border-neutral-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+                  <option value="">-- الساعة --</option>
+                  {VALID_HOURS.map(h => (
+                    <option key={h} value={h}>{slotLabel(h)}</option>
+                  ))}
+                </select>
+              </div>
               <p className="text-xs text-neutral-400 mt-1">
                 فترة المقابلات: {(enrollProgram.interview_start || enrollProgram.registration_start).slice(0,10)} ← {(enrollProgram.interview_end || enrollProgram.registration_end).slice(0,10)}
               </p>
-              {enrollDate && slotLabel(enrollDate) && !validateInterviewTime(enrollDate) && (
-                <p className="text-xs text-indigo-600 font-bold mt-1">الفترة المختارة: {slotLabel(enrollDate)}</p>
+              {enrollDate && !validateInterviewTime(enrollDate) && enrollHour !== '' && (
+                <p className="text-xs text-indigo-600 font-bold mt-1">الفترة المختارة: {slotLabel(enrollHour as number)}</p>
               )}
-              <p className="text-xs text-amber-600 font-bold mt-1">الساعات المتاحة: 08:30 — 12:30</p>
             </div>
 
             {enrollError && (

@@ -14,7 +14,7 @@ import institutionLogo from "@/images/institution_logo.png";
 import { AnimatedInput, AnimatedSelect, AnimatedCheckbox, AnimatedButton } from "@/components/AnimatedFormControls";
 import { useToast } from "@/components/Toast";
 import { apiClient, translateErrorMessage } from "@/lib/api";
-import { validateInterviewTime, slotLabel } from "@/lib/interviewSlot";
+import { validateInterviewTime, slotLabel, buildInterviewValue, VALID_HOURS } from "@/lib/interviewSlot";
 
 const arabicRegex = /^[\u0600-\u06FF\s]+$/;
 
@@ -74,7 +74,9 @@ export default function GuidedRegistrationPage() {
   const [programId, setProgramId] = useState<number | null>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [interviewDate, setInterviewDate] = useState('');
+  const [interviewDatePart, setInterviewDatePart] = useState('');
+  const [interviewHour, setInterviewHour] = useState<number | ''>('');
+  const interviewDate = interviewDatePart && interviewHour !== '' ? buildInterviewValue(interviewDatePart, interviewHour as number) : '';
   const [interviewTimeError, setInterviewTimeError] = useState('');
 
   const router = useRouter();
@@ -180,9 +182,14 @@ export default function GuidedRegistrationPage() {
       toast.success("تم استلام طلبكم! يرجى مراجعة بريدكم الإلكتروني.");
       router.push("/register/check-email");
     } catch (err: any) {
-      const friendlyMsg = translateErrorMessage(err);
-      setError(friendlyMsg);
-      toast.error(friendlyMsg);
+      const data = err?.response?.data;
+      if (data?.redirect_login) {
+        setError('__redirect_login__');
+      } else {
+        const friendlyMsg = translateErrorMessage(err);
+        setError(friendlyMsg);
+        toast.error(friendlyMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -431,29 +438,38 @@ export default function GuidedRegistrationPage() {
               {/* Interview date */}
               {(() => {
                 const prog = programs.find(p => p.id === programId);
-                const minDT = prog ? (prog.interview_start || prog.registration_start).slice(0, 16) : undefined;
-                const maxDT = prog ? (prog.interview_end || prog.registration_end).slice(0, 16) : undefined;
+                const minDate = prog ? (prog.interview_start || prog.registration_start).slice(0, 10) : undefined;
+                const maxDate = prog ? (prog.interview_end || prog.registration_end).slice(0, 10) : undefined;
                 return (
                   <div>
                     <label className="block text-sm font-bold text-neutral-700 mb-1.5">
                       <span className="text-red-500 ml-1">*</span>
                       موعد المقابلة المفضل
                     </label>
-                    <input
-                      type="datetime-local"
-                      value={interviewDate}
-                      onChange={e => {
-                        setInterviewDate(e.target.value);
-                        setInterviewTimeError(validateInterviewTime(e.target.value) || '');
-                      }}
-                      min={minDT}
-                      max={maxDT}
-                      className={`w-full border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition ${interviewTimeError ? 'border-red-400 focus:border-red-400' : 'border-neutral-200 focus:border-purple'}`}
-                      required
-                    />
-                    <p className="text-xs text-amber-600 font-bold mt-1">الساعات المتاحة: 08:30 — 12:30</p>
-                    {interviewDate && !interviewTimeError && slotLabel(interviewDate) && (
-                      <p className="text-xs text-indigo-600 font-bold mt-1">الفترة المختارة: {slotLabel(interviewDate)}</p>
+                    <div className="flex gap-2">
+                      <input
+                        type="date"
+                        value={interviewDatePart}
+                        onChange={e => setInterviewDatePart(e.target.value)}
+                        min={minDate}
+                        max={maxDate}
+                        className={`flex-1 border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition ${interviewTimeError ? 'border-red-400 focus:border-red-400' : 'border-neutral-200 focus:border-purple'}`}
+                        required
+                      />
+                      <select
+                        value={interviewHour}
+                        onChange={e => setInterviewHour(Number(e.target.value))}
+                        className={`border-2 rounded-2xl px-3 py-3 text-sm font-medium focus:outline-none transition bg-white ${interviewTimeError ? 'border-red-400' : 'border-neutral-200 focus:border-purple'}`}
+                        required
+                      >
+                        <option value="">-- الساعة --</option>
+                        {VALID_HOURS.map(h => (
+                          <option key={h} value={h}>{slotLabel(h)}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {interviewDate && !interviewTimeError && interviewHour !== '' && (
+                      <p className="text-xs text-indigo-600 font-bold mt-1">الفترة المختارة: {slotLabel(interviewHour as number)}</p>
                     )}
                     {interviewTimeError && (
                       <p className="text-xs text-red-500 font-bold mt-1">{interviewTimeError}</p>
@@ -589,7 +605,16 @@ export default function GuidedRegistrationPage() {
                 <Upload size={20} />
                 <span>إرسال طلب التسجيل</span>
               </AnimatedButton>
-              {error && (
+              {error === '__redirect_login__' ? (
+                <div className="mt-3 bg-amber-50 border border-amber-300 rounded-2xl p-4 text-center">
+                  <p className="text-amber-800 font-black text-sm mb-2">هذا البريد الإلكتروني مسجّل مسبقاً.</p>
+                  <p className="text-amber-700 text-xs mb-3">يرجى تسجيل الدخول من فضاء الطالب لمتابعة تسجيلاتك أو الانضمام إلى برنامج جديد.</p>
+                  <a href="/student/login"
+                    className="inline-flex items-center gap-2 bg-amber-600 text-white px-5 py-2 rounded-xl font-black text-sm hover:bg-amber-700 transition">
+                    الدخول إلى فضاء الطالب
+                  </a>
+                </div>
+              ) : error && (
                 <p className="text-red-500 text-sm font-bold mt-3 text-center">{error}</p>
               )}
             </div>

@@ -7,7 +7,7 @@ import {
   MapPin, GraduationCap, ChevronDown, ChevronUp, Plus,
 } from "lucide-react";
 import { apiClient } from "@/lib/api";
-import { validateInterviewTime, slotLabel } from "@/lib/interviewSlot";
+import { validateInterviewTime, slotLabel, buildInterviewValue, VALID_HOURS } from "@/lib/interviewSlot";
 import { PageShell } from "@/components/PageShell";
 import { StudentSidebar } from "@/components/StudentSidebar";
 
@@ -51,7 +51,9 @@ function EnrollmentCard({ enrollment, student, onUpdated }: { enrollment: any; s
   const currentStep = cfg.step;
   const days = enrollment.interview_date ? daysUntil(enrollment.interview_date) : null;
 
-  const [interviewDate, setInterviewDate] = useState('');
+  const [interviewDatePart, setInterviewDatePart] = useState('');
+  const [interviewHour, setInterviewHour] = useState<number | ''>('');
+  const interviewDate = interviewDatePart && interviewHour !== '' ? buildInterviewValue(interviewDatePart, interviewHour as number) : '';
   const [interviewError, setInterviewError] = useState('');
   const [interviewSaving, setInterviewSaving] = useState(false);
 
@@ -140,20 +142,26 @@ function EnrollmentCard({ enrollment, student, onUpdated }: { enrollment: any; s
         {/* Interview date (request) */}
         {enrollment.status === 'review' && (enrollment.program_interview_start || enrollment.program_registration_start) && (
           <div className="border border-purple-200 bg-purple-50 rounded-2xl p-4">
-            <p className="text-sm font-black text-neutral-700 mb-2">اختر موعد مقابلتك</p>
-            <input type="datetime-local" value={interviewDate} onChange={e => {
-              setInterviewDate(e.target.value);
-              setInterviewError(validateInterviewTime(e.target.value) || '');
-            }}
-              min={(enrollment.program_interview_start || enrollment.program_registration_start).slice(0, 16)}
-              max={(enrollment.program_interview_end || enrollment.program_registration_end).slice(0, 16)}
-              className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 mb-1 bg-white" />
+            <p className="text-sm font-black text-neutral-700 mb-3">اختر موعد مقابلتك</p>
+            <div className="flex gap-2 mb-2">
+              <input type="date" value={interviewDatePart} onChange={e => setInterviewDatePart(e.target.value)}
+                min={(enrollment.program_interview_start || enrollment.program_registration_start).slice(0, 10)}
+                max={(enrollment.program_interview_end || enrollment.program_registration_end).slice(0, 10)}
+                className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white" />
+              <select value={interviewHour} onChange={e => setInterviewHour(Number(e.target.value))}
+                className="border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+                <option value="">-- الساعة --</option>
+                {VALID_HOURS.map(h => (
+                  <option key={h} value={h}>{slotLabel(h)}</option>
+                ))}
+              </select>
+            </div>
             <p className="text-xs text-neutral-400 mb-2">
               فترة المقابلات: {(enrollment.program_interview_start || enrollment.program_registration_start).slice(0,10)} ← {(enrollment.program_interview_end || enrollment.program_registration_end).slice(0,10)}
             </p>
             {interviewError && <p className="text-xs text-red-500 font-bold mb-2">{interviewError}</p>}
-            {interviewDate && slotLabel(interviewDate) && !validateInterviewTime(interviewDate) && (
-              <p className="text-xs text-indigo-600 font-bold mb-1">الفترة المختارة: {slotLabel(interviewDate)}</p>
+            {interviewDate && !validateInterviewTime(interviewDate) && (
+              <p className="text-xs text-indigo-600 font-bold mb-2">الفترة المختارة: {slotLabel(interviewHour as number)}</p>
             )}
             <button onClick={handleRequestInterview} disabled={interviewSaving || !interviewDate || !!validateInterviewTime(interviewDate)}
               className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-2.5 rounded-xl font-black text-sm hover:bg-indigo-700 disabled:opacity-60 transition">

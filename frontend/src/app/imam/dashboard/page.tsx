@@ -77,7 +77,7 @@ export default function ImamDashboard() {
   // ── Chart data ──
   // Bar chart: students per program
   const barData = programs.map(p => ({
-    name: p.name.length > 20 ? p.name.slice(0, 18) + '…' : p.name,
+    name: p.name,
     مسجّل:  p.registered_count ?? 0,
     مراجعة: p.review_count ?? 0,
     مقبول:  p.accepted_count ?? 0,
@@ -93,7 +93,7 @@ export default function ImamDashboard() {
 
   // Line-style: registrations per program capacity %
   const capacityData = programs.map(p => ({
-    name: p.name.length > 18 ? p.name.slice(0, 16) + '…' : p.name,
+    name: p.name,
     نسبة: p.max_registrations > 0 ? Math.round((p.registered_count / p.max_registrations) * 100) : 0,
   }));
 
@@ -124,8 +124,8 @@ export default function ImamDashboard() {
           </div>
           {barData.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={barData} margin={{ top: 0, right: 0, left: -20, bottom: 5 }}>
-                <XAxis dataKey="name" tick={{ fontSize: 10, fontFamily: 'inherit' }} />
+              <BarChart data={barData} margin={{ top: 0, right: 0, left: -20, bottom: 60 }}>
+                <XAxis dataKey="name" tick={{ fontSize: 10, fontFamily: 'inherit' }} angle={-35} textAnchor="end" interval={0} />
                 <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -165,19 +165,39 @@ export default function ImamDashboard() {
               <Calendar size={16} className="text-indigo-600" />
               <h3 className="font-black text-neutral-800 text-sm">نسبة امتلاء البرامج (%)</h3>
             </div>
-            <ResponsiveContainer width="100%" height={160}>
-              <BarChart data={capacityData} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
-                <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10 }} tickFormatter={v => `${v}%`} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fontFamily: 'inherit' }} width={120} />
-                <Tooltip formatter={(v: any) => `${v}%`} />
-                <Bar dataKey="نسبة" radius={[0,4,4,0]}
-                  label={{ position: 'right', fontSize: 10, formatter: (v: any) => `${v}%` }}>
-                  {capacityData.map((entry, i) => (
-                    <Cell key={i} fill={entry.نسبة >= 100 ? '#ef4444' : entry.نسبة >= 80 ? '#f59e0b' : '#10b981'} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="space-y-3">
+              {capacityData.map((entry, i) => {
+                const pct = entry.نسبة as number;
+                const color = pct >= 100 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#10b981';
+                const bgColor = pct >= 100 ? 'bg-red-50' : pct >= 80 ? 'bg-amber-50' : 'bg-emerald-50';
+                return (
+                  <div key={i}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-neutral-700 leading-snug">{entry.name}</span>
+                      <span className="text-xs font-black" style={{ color }}>{pct}%</span>
+                    </div>
+                    <div className={`w-full h-5 rounded-full ${bgColor} overflow-hidden`}>
+                      <div
+                        className="h-full rounded-full transition-all duration-500 flex items-center justify-end pr-2"
+                        style={{ width: `${Math.min(pct, 100)}%`, backgroundColor: color }}
+                      >
+                        {pct >= 20 && (
+                          <span className="text-[10px] font-black text-white">{pct}%</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-4 mt-4 pt-3 border-t border-neutral-100">
+              {[['#10b981','< 80%'],['#f59e0b','80–100%'],['#ef4444','ممتلئ']].map(([c,l]) => (
+                <div key={l} className="flex items-center gap-1.5">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c }} />
+                  <span className="text-[10px] text-neutral-400 font-bold">{l}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

@@ -20,6 +20,7 @@ RUN apt-get update \
         libopenjp2-7-dev \
         shared-mime-info \
         netcat-openbsd \
+        dos2unix \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /app/
@@ -27,6 +28,6 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . /app/
 
-RUN chmod +x /app/entrypoint.sh
+RUN dos2unix /app/entrypoint.sh && cp /app/entrypoint.sh /entrypoint.sh && chmod +x /entrypoint.sh
 
-ENTRYPOINT ["/app/entrypoint.sh"]
+ENTRYPOINT ["/entrypoint.sh"]

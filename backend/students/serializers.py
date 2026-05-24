@@ -109,7 +109,8 @@ class ImamUserSerializer(serializers.ModelSerializer):
 STUDENT_FIELDS = [
     'full_name', 'email', 'phone', 'gender', 'birth_date',
     'birth_place', 'current_address', 'social_status', 'professional_status',
-    'education_level', 'university_major', 'quran_hizbs', 'previous_batches',
+    'profession_detail', 'education_level', 'university_major', 'quran_hizbs',
+    'center_programs', 'previous_batches', 'active_member', 'memorized_texts',
     'email_verified', 'document',
 ]
 
@@ -132,10 +133,14 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
     current_address = serializers.CharField(source='student.current_address', required=False, allow_blank=True, allow_null=True)
     social_status = serializers.CharField(source='student.social_status', required=False, allow_blank=True, allow_null=True)
     professional_status = serializers.CharField(source='student.professional_status', required=False, allow_blank=True, allow_null=True)
+    profession_detail = serializers.CharField(source='student.profession_detail', required=False, allow_blank=True, allow_null=True)
     education_level = serializers.CharField(source='student.education_level', required=False)
     university_major = serializers.CharField(source='student.university_major', required=False, allow_blank=True, allow_null=True)
     quran_hizbs = serializers.IntegerField(source='student.quran_hizbs', required=False)
-    previous_batches = serializers.JSONField(source='student.previous_batches', required=False)
+    center_programs = serializers.CharField(source='student.center_programs', required=False, allow_blank=True, allow_null=True)
+    previous_batches = serializers.CharField(source='student.previous_batches', required=False, allow_blank=True, allow_null=True)
+    active_member = serializers.CharField(source='student.active_member', required=False, allow_blank=True, allow_null=True)
+    memorized_texts = serializers.CharField(source='student.memorized_texts', required=False, allow_blank=True, allow_null=True)
     email_verified = serializers.BooleanField(source='student.email_verified', required=False)
     document = serializers.FileField(source='student.document', required=False, allow_null=True)
     student_created_at = serializers.DateTimeField(source='student.created_at', read_only=True)
@@ -146,7 +151,8 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
             'id', 'student_id',
             'full_name', 'email', 'phone', 'gender', 'birth_date',
             'birth_place', 'current_address', 'social_status', 'professional_status',
-            'education_level', 'university_major', 'quran_hizbs', 'previous_batches',
+            'profession_detail', 'education_level', 'university_major', 'quran_hizbs',
+            'center_programs', 'previous_batches', 'active_member', 'memorized_texts',
             'email_verified', 'document', 'student_created_at',
             'program', 'program_name', 'program_registration_start', 'program_registration_end',
             'status', 'status_display', 'interview_date', 'candidate_code', 'score', 'notes',
@@ -172,6 +178,10 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
 
 # ── Registration serializer ───────────────────────────────────────────────────
 
+INTERVIEW_MIN_DATE = '2026-05-19'
+INTERVIEW_MAX_DATE = '2026-07-23'
+VALID_INTERVIEW_HOURS = [8, 9, 10, 11]
+
 class StudentRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
     program_id = serializers.IntegerField(write_only=True)
@@ -182,13 +192,39 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
         fields = [
             'full_name', 'email', 'phone', 'gender', 'birth_date',
             'birth_place', 'current_address', 'social_status',
-            'professional_status', 'education_level', 'university_major',
-            'quran_hizbs', 'previous_batches', 'document',
+            'professional_status', 'profession_detail', 'education_level', 'university_major',
+            'quran_hizbs', 'center_programs', 'previous_batches',
+            'active_member', 'memorized_texts', 'document',
             'password', 'program_id', 'interview_date',
         ]
         extra_kwargs = {
             'email': {'validators': []},
+            'profession_detail': {'required': False, 'allow_blank': True, 'allow_null': True},
         }
+
+    def validate_birth_date(self, value):
+        from datetime import date
+        today = date.today()
+        age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
+        if not (18 <= age <= 40):
+            raise serializers.ValidationError("يجب أن يكون العمر بين 18 و 40 سنة.")
+        return value
+
+    def validate_interview_date(self, value):
+        from datetime import date as date_type
+        min_date = date_type.fromisoformat(INTERVIEW_MIN_DATE)
+        max_date = date_type.fromisoformat(INTERVIEW_MAX_DATE)
+        slot_date = value.date()
+        if not (min_date <= slot_date <= max_date):
+            raise serializers.ValidationError(
+                "يرجى اختيار موعد ضمن فترة المقابلات المتاحة "
+                f"({INTERVIEW_MIN_DATE} — {INTERVIEW_MAX_DATE})."
+            )
+        if value.hour not in VALID_INTERVIEW_HOURS:
+            raise serializers.ValidationError(
+                "يجب اختيار ساعة صحيحة (08:30 — 12:30)."
+            )
+        return value
 
 
 # ── Public status check ───────────────────────────────────────────────────────

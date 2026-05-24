@@ -22,14 +22,17 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
 };
 
 const EDUCATION_LEVELS = ['الثالثة ثانوي', 'تعليم جامعي'];
-const SOCIAL_STATUSES  = ['أعزب', 'متزوج', 'مطلق', 'أرمل'];
+const SOCIAL_STATUSES  = ['متزوج', 'غير متزوج'];
+
 const PROF_STATUSES    = ['طالب', 'موظف', 'عامل حر', 'بدون عمل', 'متقاعد'];
 
 const EMPTY_EDIT = {
   full_name: '', email: '', phone: '', gender: '',
   birth_date: '', birth_place: '', current_address: '',
   education_level: '', university_major: '', social_status: '',
-  professional_status: '', quran_hizbs: 0,
+  professional_status: '', profession_detail: '', quran_hizbs: 0,
+  center_programs: 'لا', previous_batches: 'لا',
+  active_member: 'لا', memorized_texts: 'لا',
   status: '', notes: '',
 };
 
@@ -177,7 +180,11 @@ function AdminStudentsPage() {
       gender: s.gender || '', birth_date: s.birth_date || '', birth_place: s.birth_place || '',
       current_address: s.current_address || '', education_level: s.education_level || '',
       university_major: s.university_major || '', social_status: s.social_status || '',
-      professional_status: s.professional_status || '', quran_hizbs: s.quran_hizbs || 0,
+      professional_status: s.professional_status || '',
+      profession_detail: s.profession_detail || '',
+      quran_hizbs: s.quran_hizbs || 0,
+      center_programs: s.center_programs || 'لا', previous_batches: s.previous_batches || 'لا',
+      active_member: s.active_member || 'لا', memorized_texts: s.memorized_texts || 'لا',
       status: s.status || '', notes: s.notes || '',
     });
     setSelected(s); setEditOpen(true);
@@ -473,12 +480,45 @@ function AdminStudentsPage() {
               </F>
               <F label="الحالة المهنية">
                 <Sel value={editData.professional_status} onChange={ed('professional_status')}>
-                  <option value="">—</option>
-                  {PROF_STATUSES.map(l => <option key={l} value={l}>{l}</option>)}
+                  {['موظف','موظفة','طالب','طالبة','متقاعد','متقاعدة','عامل حر','عاملة حرة','دون عمل'].map(v => <option key={v} value={v}>{v}</option>)}
                 </Sel>
               </F>
+
+              {['موظف','موظفة','متقاعد','متقاعدة','عامل حر','عاملة حرة'].includes(editData.professional_status) && (
+                <F label="تفاصيل المهنة">
+                  <I value={editData.profession_detail} onChange={ed('profession_detail')} placeholder="معلم، مهندس، تجارة..." />
+                </F>
+              )}
               <F label="عدد الأحزاب المحفوظة">
                 <I type="number" min={0} max={60} value={editData.quran_hizbs} onChange={ed('quran_hizbs')} />
+              </F>
+
+              <F label="مشارك في برامج المركز">
+                <Sel value={editData.center_programs} onChange={ed('center_programs')}>
+                  <option value="نعم">نعم</option>
+                  <option value="لا">لا</option>
+                </Sel>
+              </F>
+
+              <F label="مشارك في الدفعات السابقة">
+                <Sel value={editData.previous_batches} onChange={ed('previous_batches')}>
+                  <option value="نعم">نعم</option>
+                  <option value="لا">لا</option>
+                </Sel>
+              </F>
+
+              <F label="عضو ناشط في مؤسسة">
+                <Sel value={editData.active_member} onChange={ed('active_member')}>
+                  <option value="نعم">نعم</option>
+                  <option value="لا">لا</option>
+                </Sel>
+              </F>
+
+              <F label="يحفظ شيئاً من المتون">
+                <Sel value={editData.memorized_texts} onChange={ed('memorized_texts')}>
+                  <option value="نعم">نعم</option>
+                  <option value="لا">لا</option>
+                </Sel>
               </F>
 
               <F label="الحالة">

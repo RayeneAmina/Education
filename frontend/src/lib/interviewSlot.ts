@@ -1,4 +1,6 @@
 export const VALID_HOURS = [8, 9, 10, 11];
+export const INTERVIEW_MIN_DATE = '2026-05-19';
+export const INTERVIEW_MAX_DATE = '2026-07-23';
 
 export function buildInterviewValue(date: string, hour: number): string {
   return `${date}T${String(hour).padStart(2, '0')}:30`;
@@ -6,8 +8,15 @@ export function buildInterviewValue(date: string, hour: number): string {
 
 export function validateInterviewTime(value: string): string | null {
   if (!value) return null;
-  const [, timePart] = value.split('T');
+  const [datePart, timePart] = value.split('T');
   if (!timePart) return 'تاريخ غير صالح.';
+
+  // Validate date range
+  if (datePart < INTERVIEW_MIN_DATE || datePart > INTERVIEW_MAX_DATE) {
+    return 'يرجى اختيار موعد ضمن فترة المقابلات المتاحة.';
+  }
+
+  // Validate hour
   const [h] = timePart.split(':').map(Number);
   if (!VALID_HOURS.includes(h)) return 'يجب اختيار ساعة صحيحة (08:30 — 12:30).';
   return null;

@@ -16,7 +16,9 @@ from .tasks import send_verification_email, generate_student_pdf
 from datetime import datetime, timedelta, timezone as dt_timezone
 import jwt
 
-FRONTEND_BASE_URL = getattr(settings, 'FRONTEND_BASE_URL', 'https://elyawmelwahed.hsntech.org')
+# FRONTEND_BASE_URL = getattr(settings, 'FRONTEND_BASE_URL', 'https://elyawmelwahed.hsntech.org')
+FRONTEND_BASE_URL = getattr(settings, 'FRONTEND_BASE_URL', 'https://localhost')
+
 
 def _validate_interview_date(interview_dt, program):
     """Return error string or None. Uses interview_start/end if set, else registration window."""
@@ -273,7 +275,7 @@ class StudentViewSet(viewsets.ModelViewSet):
         payload = {
             'email': student.email,
             'student_id': str(student.id),
-            'exp': datetime.now(tz=dt_timezone.utc) + timedelta(hours=24),
+            'exp': datetime.now(tz=dt_timezone.utc) + timedelta(minutes=15),
             'iat': datetime.now(tz=dt_timezone.utc),
         }
         token = jwt.encode(payload, settings.SECRET_KEY, algorithm='HS256')

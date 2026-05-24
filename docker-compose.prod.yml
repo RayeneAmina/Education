@@ -71,7 +71,8 @@ services:
       dockerfile: Dockerfile
       args:
         # Bake the API URL at build time for Next.js static optimisation
-        NEXT_PUBLIC_API_URL: https://elyawmelwahed.hsntech.org/api
+        # NEXT_PUBLIC_API_URL: https://elyawmelwahed.hsntech.org/api
+        NEXT_PUBLIC_API_URL: http://localhost:8000/api
     container_name: demo_frontend
     # Run the production Next.js server (built inside Dockerfile)
     command: node server.js

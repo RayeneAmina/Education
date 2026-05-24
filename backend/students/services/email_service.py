@@ -33,7 +33,7 @@ class EmailService:
               </div>
               <div style="background:#FEF9EC;border-right:4px solid #D4AF37;border-radius:8px;padding:16px;margin-top:24px;">
                 <p style="color:#92400E;font-size:13px;margin:0;line-height:1.7;">
-                  ⚠️ <strong>تنبيه:</strong> هذا الرابط صالح لمدة <strong>24 ساعة</strong> فقط.
+                  ⚠️ <strong>تنبيه:</strong> هذا الرابط صالح لمدة <strong>15 دقيقة</strong> فقط.
                 </p>
               </div>
               <p style="font-size:13px;color:#9CA3AF;margin-top:32px;line-height:1.6;">

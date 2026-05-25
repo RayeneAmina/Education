@@ -26,7 +26,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='student',
             name='status',
-            field=models.CharField(choices=[('pending', 'قيد التحقق'), ('verified', 'تم التحقق من البريد'), ('waiting', 'قائمة الانتظار'), ('review', 'قيد المراجعة'), ('interview', 'تم تحديد المقابلة'), ('accepted', 'مقبول'), ('rejected', 'مرفوض')], default='pending', max_length=20, verbose_name='الحالة'),
+            field=models.CharField(choices=[('pending', 'قيد التحقق'), ('verified', 'تم التحقق من البريد'), ('waiting', 'قائمة الانتظار'), ('review', 'قيد المراجعة'), ('interview', 'تم تحديد المقابلة'), ('accepted', 'مقبول'), ('rejected', 'غير مقبول')], default='pending', max_length=20, verbose_name='الحالة'),
         ),
         migrations.CreateModel(
             name='Program',
@@ -57,7 +57,7 @@ class Migration(migrations.Migration):
             name='UserProfile',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('role', models.CharField(choices=[('admin', 'مدير'), ('imam', 'الإمام')], default='imam', max_length=20)),
+                ('role', models.CharField(choices=[('admin', 'مدير'), ('imam', 'إمام')], default='imam', max_length=20)),
                 ('phone', models.CharField(blank=True, max_length=20)),
                 ('user', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='profile', to=settings.AUTH_USER_MODEL)),
             ],

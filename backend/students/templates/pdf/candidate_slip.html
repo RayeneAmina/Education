@@ -2,155 +2,337 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <title>وصل تسجيل المترشح</title>
     <style>
+        @page {
+            size: A4;
+            margin: 12mm 15mm;
+        }
         body {
             font-family: 'Arial Unicode MS', 'DejaVu Sans', sans-serif;
             direction: rtl;
             text-align: right;
-            padding: 40px;
-            color: #1a1a1a;
-            line-height: 1.6;
+            color: #1f2937;
+            background-color: #ffffff;
+            margin: 0;
+            padding: 0;
+            font-size: 11.5px;
+            line-height: 1.4;
         }
-        .container {
-            border: 1px solid #4F1D95;
-            padding: 30px;
+        .outer-border {
+            border: 2px solid #4F1D95;
+            padding: 15px;
+            border-radius: 12px;
             position: relative;
-            background: #fff;
+        }
+        .inner-border {
+            border: 1px solid #D4AF37;
+            padding: 15px;
+            border-radius: 8px;
         }
         .header {
             text-align: center;
-            border-bottom: 2px solid #D4AF37;
-            padding-bottom: 20px;
-            margin-bottom: 40px;
+            margin-bottom: 15px;
         }
-        .header h1 {
+        .header h3 {
+            margin: 2px 0;
+            font-size: 12px;
+            font-weight: normal;
+            color: #374151;
+        }
+        .header .dept-name {
+            font-weight: bold;
             color: #4F1D95;
-            margin: 0;
-            font-size: 28px;
-            font-weight: 900;
+            font-size: 13px;
         }
-        .header p {
+        .header .sec-name {
+            font-weight: bold;
+            color: #D4AF37;
+            font-size: 12.5px;
+        }
+        .header .divider {
+            border-top: 1px dashed #D4AF37;
+            margin: 8px auto;
+            width: 45%;
+        }
+        .header .main-title {
+            font-size: 20px;
+            color: #4F1D95;
+            font-weight: bold;
+            margin: 3px 0 0 0;
+        }
+        .header .sub-title {
+            font-size: 14px;
             color: #D4AF37;
             font-weight: bold;
-            margin-top: 5px;
+            margin: 1px 0 0 0;
         }
-        .section {
-            margin-bottom: 30px;
+        .slip-title {
+            text-align: center;
+            font-size: 15px;
+            font-weight: bold;
+            color: #ffffff;
+            background-color: #4F1D95;
+            padding: 5px 0;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        .badge-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12px;
+        }
+        .badge-box {
+            background-color: #f3e8ff;
+            border: 1.5px solid #c084fc;
+            padding: 8px 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .badge-code {
+            font-size: 22px;
+            font-weight: bold;
+            color: #4F1D95;
+            letter-spacing: 1px;
+            margin: 0;
+        }
+        .badge-date {
+            font-size: 12px;
+            font-weight: bold;
+            color: #6b21a8;
+            margin-top: 3px;
         }
         .section-title {
+            font-size: 13px;
+            font-weight: bold;
             color: #4F1D95;
-            font-size: 20px;
+            border-bottom: 2px solid #D4AF37;
+            padding-bottom: 3px;
+            margin-bottom: 8px;
+            margin-top: 10px;
+        }
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 8px;
+        }
+        .info-table td {
+            padding: 5.5px 8px;
+            border-bottom: 1px solid #f3f4f6;
+            vertical-align: top;
+        }
+        .info-table td.label {
             font-weight: bold;
-            margin-bottom: 15px;
-            border-right: 4px solid #D4AF37;
-            padding-right: 15px;
+            color: #4b5563;
+            width: 32%;
         }
-        .info-row {
-            margin-bottom: 12px;
-            border-bottom: 1px solid #f0f0f0;
-            padding-bottom: 8px;
+        .info-table td.value {
+            color: #111827;
+            width: 68%;
         }
-        .label {
+        .two-col-layout {
+            width: 100%;
+        }
+        .two-col-layout td.col {
+            width: 50%;
+            vertical-align: top;
+        }
+        .conditions-box {
+            background-color: #fdfaf2;
+            border: 1.5px dashed #D4AF37;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+        .conditions-box strong {
+            color: #78350f;
+            display: block;
+            margin-bottom: 4px;
+            font-size: 12px;
+        }
+        .conditions-box ul {
+            margin: 4px 0;
+            padding-right: 18px;
+        }
+        .conditions-box li {
+            margin-bottom: 3px;
+            color: #451a03;
+        }
+        .warning-notice {
+            margin-top: 8px;
+            background-color: #fff7ed;
+            border: 1px solid #ffedd5;
+            color: #c2410c;
             font-weight: bold;
-            color: #666;
-            width: 150px;
-            display: inline-block;
-        }
-        .value {
-            color: #333;
-        }
-        .code-container {
-            margin-top: 50px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 11.5px;
             text-align: center;
-            background: #4F1D95;
-            color: white;
-            padding: 25px;
-            border-radius: 15px;
-        }
-        .code-label {
-            font-size: 14px;
-            text-transform: uppercase;
-            opacity: 0.8;
-            margin-bottom: 10px;
-        }
-        .candidate-code {
-            font-size: 32px;
-            font-weight: 900;
-            letter-spacing: 2px;
-        }
-        .instructions {
-            margin-top: 40px;
-            background: #fdfaf0;
-            border: 1px dashed #D4AF37;
-            padding: 20px;
-            border-radius: 10px;
-            font-size: 14px;
         }
         .footer {
-            margin-top: 60px;
+            margin-top: 15px;
             text-align: center;
-            font-size: 11px;
-            color: #999;
+            font-size: 9.5px;
+            color: #9ca3af;
+            border-top: 1px solid #e5e7eb;
+            padding-top: 8px;
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>برنامج اليوم الواحد</h1>
-            <p>معهد العلوم الإسلامية</p>
-        </div>
+    <div class="outer-border">
+        <div class="inner-border">
+            
+            <!-- Header Section -->
+            <div class="header">
+                <h3>الجمهورية الجزائرية الديمقراطية الشعبية</h3>
+                <h3>وزارة الشؤون الدينية والأوقاف</h3>
+                <h3 class="dept-name">المركز الثقافي الإسلامي لولاية سطيف</h3>
+                <h3 class="sec-name">قسم التعليم الشرعي</h3>
+                <div class="divider"></div>
+                <h1 class="main-title">برنامج اليوم الواحد</h1>
+                <p class="sub-title">لتدريس العلوم الشرعية واللغوية</p>
+            </div>
 
-        <div class="section">
-            <div class="section-title">بيانات التسجيل</div>
-            <div class="info-row">
-                <span class="label">الاسم الكامل:</span>
-                <span class="value">{{ student.full_name }}</span>
-            </div>
-            <div class="info-row">
-                <span class="label">البريد الإلكتروني:</span>
-                <span class="value">{{ student.email }}</span>
-            </div>
-            <div class="info-row">
-                <span class="label">رقم الهاتف:</span>
-                <span class="value">{{ student.phone }}</span>
-            </div>
-            <div class="info-row">
-                <span class="label">تاريخ الميلاد:</span>
-                <span class="value">{{ student.birth_date }}</span>
-            </div>
-            <div class="info-row">
-                <span class="label">مكان الميلاد:</span>
-                <span class="value">{{ student.birth_place }}</span>
-            </div>
-            <div class="info-row">
-                <span class="label">المستوى الدراسي:</span>
-                <span class="value">{{ student.education_level }}</span>
-            </div>
-        </div>
+            <div class="slip-title">وصل تسجيـل المترشـح</div>
 
-        <div style="text-align: center; margin: 30px 0;">
-            <img src="data:image/png;base64,{{ qr_code }}" style="width: 150px; height: 150px;">
-        </div>
+            <!-- Candidate Code & Interview Slot Badge Table -->
+            <table class="badge-table">
+                <tr>
+                    <td style="width: 75%; padding-left: 15px;">
+                        <div class="badge-box">
+                            <p style="margin: 0; font-size: 10px; color: #6b21a8; font-weight: bold;">رقم المترشح الخاص بك</p>
+                            <h2 class="badge-code">{{ enrollment.candidate_code }}</h2>
+                        </div>
+                    </td>
+                    <td style="width: 25%; text-align: center; vertical-align: middle;">
+                        {% if qr_code %}
+                        <img src="data:image/png;base64,{{ qr_code }}" style="width: 80px; height: 80px; display: block; margin: 0 auto;">
+                        {% endif %}
+                    </td>
+                </tr>
+            </table>
 
-        <div class="code-container">
-            <div class="code-label">رمز المترشح الخاص بك</div>
-            <div class="candidate-code">{{ enrollment.candidate_code }}</div>
-        </div>
+            <!-- Two Column Data Sheet -->
+            <table class="two-col-layout">
+                <tr>
+                    <!-- Right Column: Personal Info -->
+                    <td class="col" style="padding-left: 10px;">
+                        <div class="section-title">المعلومات الشخصية والاتصال</div>
+                        <table class="info-table">
+                            <tr>
+                                <td class="label">الاسم الكامل:</td>
+                                <td class="value"><strong>{{ student.full_name }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="label">الجنس:</td>
+                                <td class="value">{{ student.gender }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">تاريخ الميلاد:</td>
+                                <td class="value">{{ student.birth_date|date:"Y-m-d" }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">مكان الميلاد:</td>
+                                <td class="value">{{ student.birth_place }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">الحالة الاجتماعية:</td>
+                                <td class="value">{{ student.social_status }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">رقم الهاتف:</td>
+                                <td class="value" dir="ltr" style="text-align: right;">{{ student.phone }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">البريد الإلكتروني:</td>
+                                <td class="value" dir="ltr" style="text-align: right;">{{ student.email }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">عنوان الإقامة:</td>
+                                <td class="value">{{ student.current_address }}</td>
+                            </tr>
+                        </table>
+                    </td>
 
-        <div class="instructions">
-            <strong>تعليمات هامة:</strong>
-            <ul>
-                <li>يرجى الحفاظ على هذا الوصل وتقديمه عند الحضور للمقابلة.</li>
-                <li>سيتم إعلامكم بموعد المقابلة الشخصية عبر البريد الإلكتروني.</li>
-                <li>يمكنكم متابعة حالة الطلب عبر الموقع بإدخال رمز المترشح أعلاه.</li>
-            </ul>
-        </div>
+                    <!-- Left Column: Academic & Quranic Info -->
+                    <td class="col" style="padding-right: 10px;">
+                        <div class="section-title">البيانات التعليمية والقرآنية</div>
+                        <table class="info-table">
+                            <tr>
+                                <td class="label">البرنامج المسجل:</td>
+                                <td class="value"><strong>{{ enrollment.program_name }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="label">المستوى الدراسي:</td>
+                                <td class="value">{{ student.education_level }}</td>
+                            </tr>
+                            {% if student.university_major %}
+                            <tr>
+                                <td class="label">التخصص الجامعي:</td>
+                                <td class="value">{{ student.university_major }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td class="label">الحالة المهنية:</td>
+                                <td class="value">{{ student.professional_status }}</td>
+                            </tr>
+                            {% if student.profession_detail %}
+                            <tr>
+                                <td class="label">تفاصيل المهنة:</td>
+                                <td class="value">{{ student.profession_detail }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td class="label">مقدار حفظ القرآن:</td>
+                                <td class="value">{{ student.quran_hizbs }} حزب</td>
+                            </tr>
+                            <tr>
+                                <td class="label">مشاركة سابقة بالمركز:</td>
+                                <td class="value">{{ student.previous_batches }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">حفظ متون/منظومات:</td>
+                                <td class="value">{{ student.memorized_texts }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">موعد المقابلة:</td>
+                                <td class="value">
+                                    {% if enrollment.interview_date %}
+                                        <strong>{{ enrollment.interview_date|date:"Y-m-d" }} الساعة {{ enrollment.interview_date|date:"H:i" }}</strong>
+                                    {% else %}
+                                        قيد الجدولة
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
 
-        <div class="footer">
-            تم إصدار هذا الوصل إلكترونياً بتاريخ: {{ student.created_at|date:"Y-m-d H:i" }}
-            <br>
-            جمهورية الجزائر الديمقراطية الشعبية - معهد العلوم الإسلامية
+            <!-- Conditions & Document Checklist -->
+            <div class="conditions-box">
+                <strong>📋 يُرجى من المترشح طباعة هذا الوصل وتقديمه يوم الاختبار مرفقًا بالوثائق التالية:</strong>
+                <ul>
+                    <li>بطاقة التعريف الوطنية.</li>
+                    <li>شهادة تثبت المستوى الدراسي.</li>
+                    <li>الإجازات في المنظومات (إن وُجدت)، بعد مراجعتها جيدًا.</li>
+                    <li>مراجعة المحفوظ من القرآن الكريم استعدادًا للاختبار.</li>
+                </ul>
+            </div>
+
+            <!-- Mandatory Warning / Arrival instructions -->
+            <div class="warning-notice">
+                ⏱️ يرجى الحضور قبل الموعد بـ 15 دقيقة مصحوباً ببطاقة التعريف الوطنية ووصل التسجيل المطبوع.
+            </div>
+
+            <!-- Footer Section -->
+            <div class="footer">
+                تم إصدار هذا الوصل إلكترونياً وتأكيده عبر البريد الإلكتروني بتاريخ: {{ student.created_at|date:"Y-m-d H:i" }}
+                <br>
+                المركز الثقافي الإسلامي لولاية سطيف - الجمهورية الجزائرية الديمقراطية الشعبية
+            </div>
+
         </div>
     </div>
 </body>

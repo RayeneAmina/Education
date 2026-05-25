@@ -135,7 +135,7 @@ class EmailService:
               <div style="background:#EFF6FF;border:2px solid #BFDBFE;border-radius:12px;padding:20px;text-align:center;margin:24px 0;">
                 <p style="font-size:22px;font-weight:900;color:#1D4ED8;margin:0;">{date_str}</p>
               </div>
-              <p style="font-size:13px;color:#6B7280;">يرجى الحضور قبل الموعد بـ 15 دقيقة مع إحضار وثائقكم.</p>
+              <p style="font-size:13px;color:#6B7280;">يُرجى الحضور قبل موعد الاختبار بـ 15 دقيقة مصحوبًا بالوثائق المذكورة في هذا الوصل.</p>
             </div>
           </div>
         </body></html>"""

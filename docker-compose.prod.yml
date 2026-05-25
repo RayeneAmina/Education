@@ -11,7 +11,7 @@ services:
     # No exposed ports in production — only reachable inside Docker network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,7 +22,7 @@ services:
     # No exposed ports in production — only reachable inside Docker network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -71,8 +71,7 @@ services:
       dockerfile: Dockerfile
       args:
         # Bake the API URL at build time for Next.js static optimisation
-        # NEXT_PUBLIC_API_URL: https://elyawmelwahed.hsntech.org/api
-        NEXT_PUBLIC_API_URL: http://localhost:8000/api
+        NEXT_PUBLIC_API_URL: https://elyawmelwahed.hsntech.org/api
     container_name: demo_frontend
     # Run the production Next.js server (built inside Dockerfile)
     command: node server.js

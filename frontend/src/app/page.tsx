@@ -33,14 +33,6 @@ const CAROUSEL_IMAGES = [
     src: "/images/carousel/slide5.jpg",
     alt: "حفل ختامي",
   },
-  {
-    src: "/images/carousel/slide6.jpg",
-    alt: "ورشة تعليمية",
-  },
-  {
-    src: "/images/carousel/slide7.jpg",
-    alt: "حفل ختامي",
-  },
 ];
 
 // ── Registration steps ────────────────────────────────────────────────────────

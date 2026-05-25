@@ -30,7 +30,7 @@ export function ImamSidebar({ onClose }: { onClose?: () => void }) {
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-2">
           <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">إ</div>
-          <span className="font-bold text-xl text-emerald-700">لوحة الإمام</span>
+          <span className="font-bold text-xl text-emerald-700">لوحة المسؤول</span>
         </div>
         {onClose && (
           <button onClick={onClose} className="lg:hidden p-2 text-neutral-400 hover:text-red-500 rounded-xl">
@@ -47,7 +47,7 @@ export function ImamSidebar({ onClose }: { onClose?: () => void }) {
           </div>
           <div className="min-w-0">
             <p className="font-black text-neutral-900 text-sm truncate">{info.full_name}</p>
-            <p className="text-xs text-emerald-600 font-bold">إمام</p>
+            <p className="text-xs text-emerald-600 font-bold">المسؤول</p>
           </div>
         </div>
       )}

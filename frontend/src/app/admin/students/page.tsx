@@ -12,19 +12,19 @@ import { apiClient } from "@/lib/api";
 function toInputDT(iso: string) { return iso ? iso.slice(0, 16) : ''; }
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  pending:   { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
-  verified:  { label: 'مفعّل',      color: 'bg-blue-100 text-blue-700'       },
-  waiting:   { label: 'انتظار',     color: 'bg-amber-100 text-amber-700'     },
-  review:    { label: 'مراجعة',     color: 'bg-purple/10 text-purple'        },
-  interview: { label: 'مقابلة',     color: 'bg-indigo-100 text-indigo-700'   },
-  accepted:  { label: 'مقبول',      color: 'bg-emerald-100 text-emerald-700' },
-  rejected:  { label: 'مرفوض',      color: 'bg-red-100 text-red-700'        },
+  pending: { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
+  verified: { label: 'مفعّل', color: 'bg-blue-100 text-blue-700' },
+  waiting: { label: 'انتظار', color: 'bg-amber-100 text-amber-700' },
+  review: { label: 'مراجعة', color: 'bg-purple/10 text-purple' },
+  interview: { label: 'مقابلة', color: 'bg-indigo-100 text-indigo-700' },
+  accepted: { label: 'مقبول', color: 'bg-emerald-100 text-emerald-700' },
+  rejected: { label: 'مرفوض', color: 'bg-red-100 text-red-700' },
 };
 
 const EDUCATION_LEVELS = ['الثالثة ثانوي', 'تعليم جامعي'];
-const SOCIAL_STATUSES  = ['متزوج', 'غير متزوج'];
+const SOCIAL_STATUSES = ['متزوج', 'غير متزوج'];
 
-const PROF_STATUSES    = ['طالب', 'موظف', 'عامل حر', 'بدون عمل', 'متقاعد'];
+const PROF_STATUSES = ['طالب', 'موظف', 'عامل حر', 'بدون عمل', 'متقاعد'];
 
 const EMPTY_EDIT = {
   full_name: '', email: '', phone: '', gender: '',
@@ -55,22 +55,22 @@ function AdminStudentsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [allStudents, setAllStudents]   = useState<any[]>([]);
-  const [programs, setPrograms]         = useState<any[]>([]);
+  const [allStudents, setAllStudents] = useState<any[]>([]);
+  const [programs, setPrograms] = useState<any[]>([]);
   const [programFilter, setProgramFilter] = useState<string>(searchParams.get('program') || '');
-  const [search, setSearch]             = useState('');
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [checkedIds, setCheckedIds]     = useState<Set<number>>(new Set());
-  const [bulkStatus, setBulkStatus]     = useState('');
-  const [bulkLoading, setBulkLoading]   = useState(false);
-  const [selected, setSelected]         = useState<any | null>(null);
-  const [interviewDate, setIDate]       = useState('');
-  const [editOpen, setEditOpen]         = useState(false);
-  const [editData, setEditData]         = useState({ ...EMPTY_EDIT });
-  const [saving, setSaving]             = useState(false);
-  const [newPwd, setNewPwd]             = useState('');
-  const [pwdSaving, setPwdSaving]       = useState(false);
-  const [toast, setToast]               = useState<any>(null);
+  const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState('');
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [selected, setSelected] = useState<any | null>(null);
+  const [interviewDate, setIDate] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
+  const [editData, setEditData] = useState({ ...EMPTY_EDIT });
+  const [saving, setSaving] = useState(false);
+  const [newPwd, setNewPwd] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [toast, setToast] = useState<any>(null);
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("admin_token")}` } });
   const showToast = (type: "success" | "error", message: string) => {
@@ -82,7 +82,7 @@ function AdminStudentsPage() {
     const token = localStorage.getItem("admin_token");
     if (!token) { router.push("/admin/login"); return; }
     load();
-    apiClient.get("/api/programs/", auth()).then(r => setPrograms(r.data)).catch(() => {});
+    apiClient.get("/api/programs/", auth()).then(r => setPrograms(r.data)).catch(() => { });
   }, []);
 
   const load = () =>
@@ -231,9 +231,8 @@ function AdminStudentsPage() {
       <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
         <button
           onClick={() => { setProgramFilter(''); setCheckedIds(new Set()); }}
-          className={`flex-shrink-0 px-4 py-2 rounded-xl font-bold text-sm transition ${
-            !programFilter ? 'bg-purple text-white' : 'bg-white border border-neutral-200 text-neutral-500 hover:bg-neutral-50'
-          }`}>
+          className={`flex-shrink-0 px-4 py-2 rounded-xl font-bold text-sm transition ${!programFilter ? 'bg-purple text-white' : 'bg-white border border-neutral-200 text-neutral-500 hover:bg-neutral-50'
+            }`}>
           الكل ({allStudents.length})
         </button>
         {programs.map(p => {
@@ -241,11 +240,10 @@ function AdminStudentsPage() {
           return (
             <button key={p.id}
               onClick={() => { setProgramFilter(String(p.id)); setCheckedIds(new Set()); }}
-              className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm transition ${
-                String(programFilter) === String(p.id)
-                  ? 'bg-purple text-white'
-                  : 'bg-white border border-neutral-200 text-neutral-500 hover:bg-neutral-50'
-              }`}>
+              className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm transition ${String(programFilter) === String(p.id)
+                ? 'bg-purple text-white'
+                : 'bg-white border border-neutral-200 text-neutral-500 hover:bg-neutral-50'
+                }`}>
               <BookOpen size={13} />{p.name} ({count})
             </button>
           );
@@ -256,12 +254,12 @@ function AdminStudentsPage() {
       {selectedProgram && (
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
           {[
-            { v: selectedProgram.registered_count, l: 'مسجّل',  c: 'text-blue-600',    b: 'bg-blue-50'    },
-            { v: selectedProgram.waiting_count,    l: 'انتظار', c: 'text-amber-600',   b: 'bg-amber-50'   },
-            { v: selectedProgram.review_count,     l: 'مراجعة', c: 'text-purple',      b: 'bg-purple/10'  },
-            { v: selectedProgram.interview_count,  l: 'مقابلة', c: 'text-indigo-600',  b: 'bg-indigo-50'  },
-            { v: selectedProgram.accepted_count,   l: 'مقبول',  c: 'text-emerald-600', b: 'bg-emerald-50' },
-            { v: selectedProgram.rejected_count,   l: 'مرفوض',  c: 'text-red-500',     b: 'bg-red-50'     },
+            { v: selectedProgram.registered_count, l: 'مسجّل', c: 'text-blue-600', b: 'bg-blue-50' },
+            { v: selectedProgram.waiting_count, l: 'انتظار', c: 'text-amber-600', b: 'bg-amber-50' },
+            { v: selectedProgram.review_count, l: 'مراجعة', c: 'text-purple', b: 'bg-purple/10' },
+            { v: selectedProgram.interview_count, l: 'مقابلة', c: 'text-indigo-600', b: 'bg-indigo-50' },
+            { v: selectedProgram.accepted_count, l: 'مقبول', c: 'text-emerald-600', b: 'bg-emerald-50' },
+            { v: selectedProgram.rejected_count, l: 'غير مقبول', c: 'text-red-500', b: 'bg-red-50' },
           ].map(({ v, l, c, b }) => (
             <div key={l} className={`${b} rounded-xl p-2.5 text-center`}>
               <p className={`text-xl font-black ${c}`}>{v ?? 0}</p>
@@ -388,11 +386,11 @@ function AdminStudentsPage() {
               <p className="text-xs font-black text-neutral-400 mb-2">تغيير الحالة</p>
               <div className="flex flex-wrap gap-2">
                 {[
-                  ['review',    'مراجعة',  'bg-purple text-white hover:bg-purple/90'],
-                  ['accepted',  'قبول',    'bg-emerald-500 text-white hover:bg-emerald-600'],
-                  ['rejected',  'رفض',     'bg-red-500 text-white hover:bg-red-600'],
-                  ['waiting',   'انتظار',  'bg-amber-100 text-amber-700 hover:bg-amber-200'],
-                  ['interview', 'مقابلة',  'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
+                  ['review', 'مراجعة', 'bg-purple text-white hover:bg-purple/90'],
+                  ['accepted', 'قبول', 'bg-emerald-500 text-white hover:bg-emerald-600'],
+                  ['rejected', 'رفض', 'bg-red-500 text-white hover:bg-red-600'],
+                  ['waiting', 'انتظار', 'bg-amber-100 text-amber-700 hover:bg-amber-200'],
+                  ['interview', 'مقابلة', 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
                 ].map(([s, l, cls]) => (
                   <button key={s} onClick={() => handleApprove(selected.id, s)} disabled={saving}
                     className={`px-3 py-2 rounded-xl font-bold text-sm transition disabled:opacity-60 ${cls}`}>{l}</button>
@@ -480,11 +478,11 @@ function AdminStudentsPage() {
               </F>
               <F label="الحالة المهنية">
                 <Sel value={editData.professional_status} onChange={ed('professional_status')}>
-                  {['موظف','موظفة','طالب','طالبة','متقاعد','متقاعدة','عامل حر','عاملة حرة','دون عمل'].map(v => <option key={v} value={v}>{v}</option>)}
+                  {['موظف', 'موظفة', 'طالب', 'طالبة', 'متقاعد', 'متقاعدة', 'عامل حر', 'عاملة حرة', 'دون عمل'].map(v => <option key={v} value={v}>{v}</option>)}
                 </Sel>
               </F>
 
-              {['موظف','موظفة','متقاعد','متقاعدة','عامل حر','عاملة حرة'].includes(editData.professional_status) && (
+              {['موظف', 'موظفة', 'متقاعد', 'متقاعدة', 'عامل حر', 'عاملة حرة'].includes(editData.professional_status) && (
                 <F label="تفاصيل المهنة">
                   <I value={editData.profession_detail} onChange={ed('profession_detail')} placeholder="معلم، مهندس، تجارة..." />
                 </F>

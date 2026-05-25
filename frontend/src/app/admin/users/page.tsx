@@ -40,7 +40,7 @@ export default function UsersPage() {
     const payload: any = { ...form };
     if (!payload.password) delete payload.password;
     try {
-      if (modal === 'new') { await apiClient.post("/api/users/imams/", payload, auth()); showToast("success", "تم إنشاء الإمام."); }
+      if (modal === 'new') { await apiClient.post("/api/users/imams/", payload, auth()); showToast("success", "تم إنشاء مسؤول."); }
       else { await apiClient.patch(`/api/users/imams/${modal.id}/`, payload, auth()); showToast("success", "تم التحديث."); }
       setModal(null); load();
     } catch (e: any) { showToast("error", e?.response?.data?.email?.[0] || e?.response?.data?.username?.[0] || "فشلت العملية."); }
@@ -48,7 +48,7 @@ export default function UsersPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("حذف هذا الإمام؟")) return;
+    if (!confirm("حذف هذا المسؤول؟")) return;
     try { await apiClient.delete(`/api/users/imams/${id}/`, auth()); showToast("success", "تم الحذف."); load(); }
     catch { showToast("error", "فشل الحذف."); }
   };
@@ -56,11 +56,11 @@ export default function UsersPage() {
 
 
   return (
-    <PageShell sidebar={<AdminSidebar />} title="الأئمة">
+    <PageShell sidebar={<AdminSidebar />} title="المسؤولون">
       <Toast toast={toast} />
       <div className="flex items-center justify-between mb-8">
-        <div><h1 className="text-2xl font-black text-neutral-900">إدارة الأئمة</h1><p className="text-neutral-500 text-sm">إنشاء وإدارة حسابات الأئمة</p></div>
-        <button onClick={openNew} className="flex items-center gap-2 bg-purple text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple/90 transition"><Plus size={16} />إمام جديد</button>
+        <div><h1 className="text-2xl font-black text-neutral-900">إدارة المسؤولين</h1><p className="text-neutral-500 text-sm">إنشاء وإدارة حسابات المسؤولين</p></div>
+        <button onClick={openNew} className="flex items-center gap-2 bg-purple text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple/90 transition"><Plus size={16} />مسؤول جديد</button>
       </div>
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -80,13 +80,13 @@ export default function UsersPage() {
             </div>
           </div>
         ))}
-        {users.length === 0 && <div className="col-span-3 text-center py-16 text-neutral-400 font-bold">لا يوجد أئمة. أنشئ أول حساب!</div>}
+        {users.length === 0 && <div className="col-span-3 text-center py-16 text-neutral-400 font-bold">لا يوجد مسؤولين. أنشئ أول حساب!</div>}
       </div>
 
       {modal !== null && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" dir="rtl">
           <div className="bg-white rounded-[24px] w-full max-w-md p-6 space-y-4">
-            <h2 className="text-lg font-black text-neutral-900">{modal === 'new' ? 'إمام جديد' : 'تعديل الإمام'}</h2>
+            <h2 className="text-lg font-black text-neutral-900">{modal === 'new' ? 'مسؤول جديد' : 'تعديل المسؤول'}</h2>
             <div className="grid grid-cols-2 gap-3">
               <F label="الاسم الأول"><I value={form.first_name} onChange={(e:any)=>setForm({...form,first_name:e.target.value})} /></F>
               <F label="اللقب"><I value={form.last_name} onChange={(e:any)=>setForm({...form,last_name:e.target.value})} /></F>

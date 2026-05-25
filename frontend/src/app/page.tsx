@@ -14,32 +14,40 @@ import { apiClient } from "@/lib/api";
 // ── Carousel images (Unsplash – educational / Islamic center theme) ──────────
 const CAROUSEL_IMAGES = [
   {
-    src: "https://images.unsplash.com/photo-1588072432836-e10032774350?w=900&q=80",
+    src: "/images/carousel/slide1.jpg",
     alt: "طلاب في قاعة الدراسة",
   },
   {
-    src: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=900&q=80",
+    src: "/images/carousel/slide2.jpg",
     alt: "حلقة قرآنية",
   },
   {
-    src: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=900&q=80",
+    src: "/images/carousel/slide3.jpg",
     alt: "مكتبة ودراسة",
   },
   {
-    src: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=900&q=80",
+    src: "/images/carousel/slide4.jpg",
     alt: "ورشة تعليمية",
   },
   {
-    src: "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=900&q=80",
-    alt: "حفل تخرج",
+    src: "/images/carousel/slide5.jpg",
+    alt: "حفل ختامي",
+  },
+  {
+    src: "/images/carousel/slide6.jpg",
+    alt: "ورشة تعليمية",
+  },
+  {
+    src: "/images/carousel/slide7.jpg",
+    alt: "حفل ختامي",
   },
 ];
 
 // ── Registration steps ────────────────────────────────────────────────────────
 const STEPS = [
-  { icon: FileText, label: "ملء الاستمارة" },
-  { icon: Upload,   label: "رفع الوثائق المطلوبة" },
-  { icon: Send,     label: "إرسال طلب التسجيل" },
+  { icon: FileText, label: "قراءة الشروط والموافقة عليها" },
+  { icon: Upload, label: "تعبئة استمارة التسجيل" },
+  { icon: Send, label: "تأكيد إرسال الطلب" },
 ];
 
 export default function Home() {
@@ -68,7 +76,7 @@ export default function Home() {
   useEffect(() => {
     const t = setInterval(next, 4500);
     return () => clearInterval(t);
-  }, [next]);
+  }, [carouselIdx, next]);
 
   return (
     <div className="min-h-screen bg-neutral-50 relative overflow-hidden" dir="rtl">
@@ -153,8 +161,8 @@ export default function Home() {
             </h1>
 
             <p className="text-base sm:text-lg text-neutral-600 mb-8 leading-relaxed font-medium max-w-lg">
-              فرصة واحدة .. تصنع الفرق. انضم إلينا في تجربة تعليمية مكثفة
-              مصممة لتغيير مسارك الأكاديمي والمهني.
+              برنامجٌ يجمع بين أصالة المنهج واعتدال الطرح، يشرف عليه ثُلّةٌ من الدكاترة والأساتيذ،
+              ليُقرّب العلم الشرعي إلى الراغبين فيه، ويمنحهم زادًا علميًّا راسخًا يرافقهم في مسيرتهم.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">
@@ -182,16 +190,31 @@ export default function Home() {
             transition={{ duration: 0.8, delay: 0.15 }}
             className="relative"
           >
-            <div className="relative rounded-3xl overflow-hidden shadow-2xl shadow-purple/15 aspect-[4/3] bg-neutral-200">
+            <div className="relative rounded-3xl overflow-hidden shadow-2xl shadow-purple/15 aspect-[4/3] bg-neutral-900 flex items-center justify-center">
+              {/* Blurred background image for seamless fit */}
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={`bg-${carouselIdx}`}
+                  src={CAROUSEL_IMAGES[carouselIdx].src}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover blur-lg opacity-40 pointer-events-none scale-105"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 0.4 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.55 }}
+                />
+              </AnimatePresence>
+
+              {/* Crisp foreground image */}
               <AnimatePresence mode="wait">
                 <motion.img
                   key={carouselIdx}
                   src={CAROUSEL_IMAGES[carouselIdx].src}
                   alt={CAROUSEL_IMAGES[carouselIdx].alt}
-                  className="absolute inset-0 w-full h-full object-cover"
-                  initial={{ opacity: 0, scale: 1.04 }}
+                  className="relative z-10 max-w-full max-h-full object-contain"
+                  initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.97 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.55 }}
                 />
               </AnimatePresence>

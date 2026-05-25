@@ -5,31 +5,31 @@ import sharp from "sharp";
 const FONT = "Noto Naskh Arabic, Arial, sans-serif";
 
 const STATUS_LABELS: Record<string, string> = {
-  pending:   'قيد التحقق',
-  verified:  'مفعّل',
-  waiting:   'انتظار',
-  review:    'مراجعة',
+  pending: 'قيد التحقق',
+  verified: 'مفعّل',
+  waiting: 'انتظار',
+  review: 'مراجعة',
   interview: 'مقابلة',
-  accepted:  'مقبول',
-  rejected:  'مرفوض',
+  accepted: 'مقبول',
+  rejected: 'مرفوض',
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  pending:   '#94a3b8',
-  verified:  '#3b82f6',
-  waiting:   '#f59e0b',
-  review:    '#8b5cf6',
+  pending: '#94a3b8',
+  verified: '#3b82f6',
+  waiting: '#f59e0b',
+  review: '#8b5cf6',
   interview: '#6366f1',
-  accepted:  '#10b981',
-  rejected:  '#ef4444',
+  accepted: '#10b981',
+  rejected: '#ef4444',
 };
 
 const STATUS_BG: Record<string, string> = {
-  accepted:  'FFD1FAE5',
-  rejected:  'FFFEE2E2',
+  accepted: 'FFD1FAE5',
+  rejected: 'FFFEE2E2',
   interview: 'FFE0E7FF',
-  waiting:   'FFFEF3C7',
-  review:    'FFF3E8FF',
+  waiting: 'FFFEF3C7',
+  review: 'FFF3E8FF',
 };
 
 function toDateStr(iso: string) { return iso ? iso.slice(0, 10) : ''; }
@@ -138,16 +138,16 @@ function buildSheet(ws: ExcelJS.Worksheet, rows: any[], dateLabel: string, progr
   ws.mergeCells('A1:J1');
   const t = ws.getCell('A1');
   t.value = `قائمة المقابلات — ${dateLabel}`;
-  t.font  = { bold: true, size: 14, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
-  t.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
+  t.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
+  t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
   t.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 32;
 
   ws.mergeCells('A2:J2');
   const s = ws.getCell('A2');
   s.value = `${programName}  •  عدد المترشحين: ${rows.length}`;
-  s.font  = { bold: true, size: 10, color: { argb: 'FF065F46' }, name: 'Arial' };
-  s.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+  s.font = { bold: true, size: 10, color: { argb: 'FF065F46' }, name: 'Arial' };
+  s.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
   s.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(2).height = 22;
 
@@ -155,10 +155,10 @@ function buildSheet(ws: ExcelJS.Worksheet, rows: any[], dateLabel: string, progr
   const hRow = ws.addRow(headers);
   hRow.height = 22;
   hRow.eachCell(cell => {
-    cell.font      = { bold: true, size: 10, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
-    cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
+    cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.border    = { top: { style: 'thin', color: { argb: 'FF047857' } }, bottom: { style: 'thin', color: { argb: 'FF047857' } }, left: { style: 'thin', color: { argb: 'FF047857' } }, right: { style: 'thin', color: { argb: 'FF047857' } } };
+    cell.border = { top: { style: 'thin', color: { argb: 'FF047857' } }, bottom: { style: 'thin', color: { argb: 'FF047857' } }, left: { style: 'thin', color: { argb: 'FF047857' } }, right: { style: 'thin', color: { argb: 'FF047857' } } };
   });
 
   rows.forEach((row, i) => {
@@ -172,10 +172,10 @@ function buildSheet(ws: ExcelJS.Worksheet, rows: any[], dateLabel: string, progr
     ]);
     dr.height = 20;
     dr.eachCell((cell, col) => {
-      cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: i % 2 === 0 ? 'FFF0FDF4' : 'FFFFFFFF' } };
-      cell.font      = { size: 10, name: 'Arial' };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i % 2 === 0 ? 'FFF0FDF4' : 'FFFFFFFF' } };
+      cell.font = { size: 10, name: 'Arial' };
       cell.alignment = { horizontal: col === 1 ? 'center' : 'right', vertical: 'middle' };
-      cell.border    = { top: { style: 'hair', color: { argb: 'FFD1FAE5' } }, bottom: { style: 'hair', color: { argb: 'FFD1FAE5' } }, left: { style: 'hair', color: { argb: 'FFD1FAE5' } }, right: { style: 'hair', color: { argb: 'FFD1FAE5' } } };
+      cell.border = { top: { style: 'hair', color: { argb: 'FFD1FAE5' } }, bottom: { style: 'hair', color: { argb: 'FFD1FAE5' } }, left: { style: 'hair', color: { argb: 'FFD1FAE5' } }, right: { style: 'hair', color: { argb: 'FFD1FAE5' } } };
       if (col === 6) {
         const bg = STATUS_BG[row.status];
         if (bg) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
@@ -194,8 +194,8 @@ export async function POST(req: NextRequest) {
     const { students, programName } = await req.json();
 
     const wb = new ExcelJS.Workbook();
-    wb.creator  = 'المركز الثقافي الإسلامي';
-    wb.created  = new Date();
+    wb.creator = 'المركز الثقافي الإسلامي';
+    wb.created = new Date();
     wb.modified = new Date();
 
     // Group by day
@@ -230,8 +230,8 @@ export async function POST(req: NextRequest) {
     summary.mergeCells('A1:F1');
     const st = summary.getCell('A1');
     st.value = 'ملخص جدول المقابلات';
-    st.font  = { bold: true, size: 15, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
-    st.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
+    st.font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
+    st.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
     st.alignment = { horizontal: 'center', vertical: 'middle' };
     summary.getRow(1).height = 35;
 
@@ -239,8 +239,8 @@ export async function POST(req: NextRequest) {
     summary.mergeCells('A2:F2');
     const sub = summary.getCell('A2');
     sub.value = `${programName || 'جميع البرامج'}  •  إجمالي: ${students.length} مترشح`;
-    sub.font  = { bold: true, size: 11, color: { argb: 'FF065F46' }, name: 'Arial' };
-    sub.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+    sub.font = { bold: true, size: 11, color: { argb: 'FF065F46' }, name: 'Arial' };
+    sub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
     sub.alignment = { horizontal: 'center', vertical: 'middle' };
     summary.getRow(2).height = 24;
 
@@ -248,8 +248,8 @@ export async function POST(req: NextRequest) {
     const th = summary.addRow(['اليوم', 'التاريخ', 'عدد المترشحين', 'مقابلة', 'مقبول', 'مرفوض']);
     th.height = 22;
     th.eachCell(c => {
-      c.font  = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Arial', size: 11 };
-      c.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
+      c.font = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Arial', size: 11 };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
       c.alignment = { horizontal: 'center', vertical: 'middle' };
       c.border = { bottom: { style: 'thin', color: { argb: 'FF047857' } } };
     });
@@ -294,7 +294,7 @@ export async function POST(req: NextRequest) {
     summary.mergeCells(`A${chartStartRow}:F${chartStartRow}`);
     const bcCell = summary.getCell(`A${chartStartRow}`);
     bcCell.value = 'المخطط البياني — توزيع المقابلات حسب اليوم';
-    bcCell.font  = { bold: true, size: 12, color: { argb: 'FF047857' }, name: 'Arial' };
+    bcCell.font = { bold: true, size: 12, color: { argb: 'FF047857' }, name: 'Arial' };
     bcCell.alignment = { horizontal: 'center' };
     bcTitle.height = 24;
 
@@ -302,7 +302,7 @@ export async function POST(req: NextRequest) {
     summary.mergeCells(`H${chartStartRow}:M${chartStartRow}`);
     const pcCell = summary.getCell(`H${chartStartRow}`);
     pcCell.value = 'توزيع الحالات';
-    pcCell.font  = { bold: true, size: 12, color: { argb: 'FF047857' }, name: 'Arial' };
+    pcCell.font = { bold: true, size: 12, color: { argb: 'FF047857' }, name: 'Arial' };
     pcCell.alignment = { horizontal: 'center' };
 
     // Add charts as images

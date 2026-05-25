@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
                 ('birth_date', models.DateField(verbose_name='تاريخ الميلاد')),
                 ('wilaya', models.CharField(max_length=50, verbose_name='الولاية')),
                 ('education_level', models.CharField(max_length=100, verbose_name='المستوى الدراسي')),
-                ('status', models.CharField(choices=[('pending', 'قيد التحقق'), ('verified', 'تم التحقق من البريد'), ('review', 'قيد المراجعة'), ('interview', 'تم تحديد المقابلة'), ('accepted', 'مقبول'), ('rejected', 'مرفوض')], default='pending', max_length=20, verbose_name='الحالة')),
+                ('status', models.CharField(choices=[('pending', 'قيد التحقق'), ('verified', 'تم التحقق من البريد'), ('review', 'قيد المراجعة'), ('interview', 'تم تحديد المقابلة'), ('accepted', 'مقبول'), ('rejected', 'غير مقبول')], default='pending', max_length=20, verbose_name='الحالة')),
                 ('interview_date', models.DateTimeField(blank=True, null=True, verbose_name='موعد المقابلة')),
                 ('candidate_code', models.CharField(blank=True, max_length=20, null=True, unique=True, verbose_name='رمز المترشح')),
                 ('score', models.IntegerField(blank=True, null=True, verbose_name='النتيجة')),

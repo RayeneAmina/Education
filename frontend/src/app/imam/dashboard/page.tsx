@@ -12,13 +12,13 @@ import {
 } from "recharts";
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  pending:   { label: 'قيد التحقق', color: '#94a3b8' },
-  verified:  { label: 'مفعّل',      color: '#3b82f6' },
-  waiting:   { label: 'انتظار',     color: '#f59e0b' },
-  review:    { label: 'مراجعة',     color: '#8b5cf6' },
-  interview: { label: 'مقابلة',     color: '#6366f1' },
-  accepted:  { label: 'مقبول',      color: '#10b981' },
-  rejected:  { label: 'مرفوض',      color: '#ef4444' },
+  pending: { label: 'قيد التحقق', color: '#94a3b8' },
+  verified: { label: 'مفعّل', color: '#3b82f6' },
+  waiting: { label: 'انتظار', color: '#f59e0b' },
+  review: { label: 'مراجعة', color: '#8b5cf6' },
+  interview: { label: 'مقابلة', color: '#6366f1' },
+  accepted: { label: 'مقبول', color: '#10b981' },
+  rejected: { label: 'مرفوض', color: '#ef4444' },
 };
 
 function StatBadge({ value, label, bg, text }: { value: number; label: string; bg: string; text: string }) {
@@ -46,17 +46,17 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
 export default function ImamDashboard() {
   const router = useRouter();
-  const [stats, setStats]       = useState<any>(null);
+  const [stats, setStats] = useState<any>(null);
   const [programs, setPrograms] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
-  const [info, setInfo]         = useState<any>({});
+  const [info, setInfo] = useState<any>({});
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("imam_token")}` } });
 
   useEffect(() => {
     const token = localStorage.getItem("imam_token");
     if (!token) { router.push("/imam/login"); return; }
-    try { setInfo(JSON.parse(localStorage.getItem("imam_info") || '{}')); } catch {}
+    try { setInfo(JSON.parse(localStorage.getItem("imam_info") || '{}')); } catch { }
     Promise.all([
       apiClient.get("/api/students/stats/", auth()),
       apiClient.get("/api/programs/", auth()),
@@ -78,10 +78,10 @@ export default function ImamDashboard() {
   // Bar chart: students per program
   const barData = programs.map(p => ({
     name: p.name,
-    مسجّل:  p.registered_count ?? 0,
+    مسجّل: p.registered_count ?? 0,
     مراجعة: p.review_count ?? 0,
-    مقبول:  p.accepted_count ?? 0,
-    مرفوض:  p.rejected_count ?? 0,
+    مقبول: p.accepted_count ?? 0,
+    مرفوض: p.rejected_count ?? 0,
   }));
 
   // Pie chart: status distribution across all students
@@ -107,10 +107,10 @@ export default function ImamDashboard() {
 
       {/* Global stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCard icon={<BookOpen size={22}/>}   value={programs.length}    label="البرامج المسنّدة" color="amber"  />
-        <StatCard icon={<Users size={22}/>}      value={stats.total}        label="إجمالي الطلاب"    color="blue"   />
-        <StatCard icon={<UserCheck size={22}/>}  value={stats.accepted}     label="مقبولون"           color="green"  />
-        <StatCard icon={<Clock size={22}/>}      value={stats.pending}      label="قيد المراجعة"      color="purple" />
+        <StatCard icon={<BookOpen size={22} />} value={programs.length} label="البرامج المسنّدة" color="amber" />
+        <StatCard icon={<Users size={22} />} value={stats.total} label="إجمالي الطلاب" color="blue" />
+        <StatCard icon={<UserCheck size={22} />} value={stats.accepted} label="مقبولون" color="green" />
+        <StatCard icon={<Clock size={22} />} value={stats.pending} label="قيد المراجعة" color="purple" />
       </div>
 
       {/* ── Charts row ── */}
@@ -129,10 +129,10 @@ export default function ImamDashboard() {
                 <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="مسجّل"  fill="#3b82f6" radius={[4,4,0,0]} />
-                <Bar dataKey="مراجعة" fill="#8b5cf6" radius={[4,4,0,0]} />
-                <Bar dataKey="مقبول"  fill="#10b981" radius={[4,4,0,0]} />
-                <Bar dataKey="مرفوض"  fill="#ef4444" radius={[4,4,0,0]} />
+                <Bar dataKey="مسجّل" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="مراجعة" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="مقبول" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="مرفوض" fill="#ef4444" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : <p className="text-center text-neutral-400 font-bold text-sm py-12">لا توجد بيانات</p>}
@@ -191,7 +191,7 @@ export default function ImamDashboard() {
               })}
             </div>
             <div className="flex items-center gap-4 mt-4 pt-3 border-t border-neutral-100">
-              {[['#10b981','< 80%'],['#f59e0b','80–100%'],['#ef4444','ممتلئ']].map(([c,l]) => (
+              {[['#10b981', '< 80%'], ['#f59e0b', '80–100%'], ['#ef4444', 'ممتلئ']].map(([c, l]) => (
                 <div key={l} className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c }} />
                   <span className="text-[10px] text-neutral-400 font-bold">{l}</span>
@@ -228,12 +228,12 @@ export default function ImamDashboard() {
                 </div>
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
-                <StatBadge value={p.registered_count} label="مسجّل"   bg="bg-blue-50"    text="text-blue-600"    />
-                <StatBadge value={p.waiting_count}    label="انتظار"  bg="bg-amber-50"   text="text-amber-600"   />
-                <StatBadge value={p.review_count}     label="مراجعة"  bg="bg-purple/10"  text="text-purple"      />
-                <StatBadge value={p.interview_count}  label="مقابلة"  bg="bg-indigo-50"  text="text-indigo-600"  />
-                <StatBadge value={p.accepted_count}   label="مقبول"   bg="bg-emerald-50" text="text-emerald-600" />
-                <StatBadge value={p.rejected_count}   label="مرفوض"   bg="bg-red-50"     text="text-red-500"     />
+                <StatBadge value={p.registered_count} label="مسجّل" bg="bg-blue-50" text="text-blue-600" />
+                <StatBadge value={p.waiting_count} label="انتظار" bg="bg-amber-50" text="text-amber-600" />
+                <StatBadge value={p.review_count} label="مراجعة" bg="bg-purple/10" text="text-purple" />
+                <StatBadge value={p.interview_count} label="مقابلة" bg="bg-indigo-50" text="text-indigo-600" />
+                <StatBadge value={p.accepted_count} label="مقبول" bg="bg-emerald-50" text="text-emerald-600" />
+                <StatBadge value={p.rejected_count} label="مرفوض" bg="bg-red-50" text="text-red-500" />
               </div>
               <div className="mb-3">
                 <div className="flex items-center justify-between text-xs text-neutral-400 font-bold mb-1">

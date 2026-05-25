@@ -49,10 +49,10 @@ export default function CheckEmailPage() {
           {/* Steps card */}
           <div className="bg-neutral-50 rounded-2xl p-5 border border-neutral-100 space-y-3 text-right">
             {[
-              { num: "١", text: "افتح بريدكم الإلكتروني" },
-              { num: "٢", text: 'ابحثوا عن رسالة من "برنامج اليوم الواحد"' },
-              { num: "٣", text: "اضغطوا على رابط تأكيد التسجيل" },
-              { num: "٤", text: "ستُستكمل عملية التسجيل تلقائياً" },
+              { num: "1", text: "افتح بريدكم الإلكتروني" },
+              { num: "2", text: 'ابحث عن رسالة من "برنامج اليوم الواحد"' },
+              { num: "3", text: "اضغط على رابط تأكيد التسجيل" },
+              { num: "4", text: "ستُستكمل عملية التسجيل تلقائياً" },
             ].map((step) => (
               <div key={step.num} className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-full bg-purple/10 text-purple font-black text-sm flex items-center justify-center shrink-0">
@@ -67,7 +67,7 @@ export default function CheckEmailPage() {
           <div className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
             <RefreshCw className="text-amber-500 shrink-0" size={16} />
             <p className="text-amber-700 text-xs font-bold">
-              الرابط صالح لمدة <span className="font-black">24 ساعة</span> من وقت الإرسال.
+              الرابط صالح لمدة <span className="font-black">15 دقيفة</span> من وقت الإرسال.
             </p>
           </div>
 

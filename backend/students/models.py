@@ -111,7 +111,7 @@ STATUS_CHOICES = [
     ('review', 'قيد المراجعة'),
     ('interview', 'تم تحديد المقابلة'),
     ('accepted', 'مقبول'),
-    ('rejected', 'مرفوض'),
+    ('rejected', 'غير-مقبول'),
 ]
 
 

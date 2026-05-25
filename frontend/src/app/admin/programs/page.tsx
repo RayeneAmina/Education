@@ -24,22 +24,22 @@ interface Program {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  pending:   { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
-  verified:  { label: 'مفعّل',      color: 'bg-blue-100 text-blue-700'       },
-  waiting:   { label: 'انتظار',     color: 'bg-amber-100 text-amber-700'     },
-  review:    { label: 'مراجعة',     color: 'bg-purple/10 text-purple'        },
-  interview: { label: 'مقابلة',     color: 'bg-indigo-100 text-indigo-700'   },
-  accepted:  { label: 'مقبول',      color: 'bg-emerald-100 text-emerald-700' },
-  rejected:  { label: 'مرفوض',      color: 'bg-red-100 text-red-700'        },
+  pending: { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
+  verified: { label: 'مفعّل', color: 'bg-blue-100 text-blue-700' },
+  waiting: { label: 'انتظار', color: 'bg-amber-100 text-amber-700' },
+  review: { label: 'مراجعة', color: 'bg-purple/10 text-purple' },
+  interview: { label: 'مقابلة', color: 'bg-indigo-100 text-indigo-700' },
+  accepted: { label: 'مقبول', color: 'bg-emerald-100 text-emerald-700' },
+  rejected: { label: 'غير مقبول', color: 'bg-red-100 text-red-700' },
 };
 
 const EDUCATION_LEVELS = ['الثالثة ثانوي', 'تعليم جامعي'];
-const SOCIAL_STATUSES  = ['أعزب', 'متزوج', 'مطلق', 'أرمل'];
-const PROF_STATUSES    = ['طالب', 'موظف', 'عامل حر', 'بدون عمل', 'متقاعد'];
+const SOCIAL_STATUSES = ['أعزب', 'متزوج', 'مطلق', 'أرمل'];
+const PROF_STATUSES = ['طالب', 'موظف', 'عامل حر', 'بدون عمل', 'متقاعد'];
 const EMPTY_EDIT = {
   full_name: '', email: '', phone: '', gender: '', birth_date: '', birth_place: '',
   current_address: '', education_level: '', university_major: '', social_status: '',
-  professional_status: '', quran_hizbs: 0, 
+  professional_status: '', quran_hizbs: 0,
   status: '', notes: '', program: '',
 };
 
@@ -65,35 +65,35 @@ function Sel(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function ProgramsPage() {
   const router = useRouter();
-  const [programs, setPrograms]           = useState<Program[]>([]);
-  const [imamsList, setImamsList]         = useState<any[]>([]);
-  const [allStudents, setAllStudents]     = useState<any[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
+  const [imamsList, setImamsList] = useState<any[]>([]);
+  const [allStudents, setAllStudents] = useState<any[]>([]);
 
   // Program form modal
-  const [editModal, setEditModal]         = useState<null | 'new' | Program>(null);
-  const [form, setForm]                   = useState({ ...PROG_EMPTY });
+  const [editModal, setEditModal] = useState<null | 'new' | Program>(null);
+  const [form, setForm] = useState({ ...PROG_EMPTY });
   const [assignedImams, setAssignedImams] = useState<{ id: number; name: string; email: string }[]>([]);
   const [selectedImamId, setSelectedImamId] = useState('');
 
   // Detail panel
   const [detailProgram, setDetailProgram] = useState<Program | null>(null);
-  const [detailTab, setDetailTab]         = useState<'students' | 'waiting' | 'imams'>('students');
+  const [detailTab, setDetailTab] = useState<'students' | 'waiting' | 'imams'>('students');
   const [studentSearch, setStudentSearch] = useState('');
-  const [statusFilter, setStatusFilter]   = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   // Student management inside panel
-  const [checkedIds, setCheckedIds]       = useState<Set<string>>(new Set());
-  const [bulkStatus, setBulkStatus]       = useState('');
-  const [bulkLoading, setBulkLoading]     = useState(false);
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState('');
+  const [bulkLoading, setBulkLoading] = useState(false);
   const [manageStudent, setManageStudent] = useState<any | null>(null);
-  const [interviewDate, setIDate]         = useState('');
-  const [newPwd, setNewPwd]               = useState('');
-  const [pwdSaving, setPwdSaving]         = useState(false);
-  const [editOpen, setEditOpen]           = useState(false);
-  const [editData, setEditData]           = useState({ ...EMPTY_EDIT });
+  const [interviewDate, setIDate] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editData, setEditData] = useState({ ...EMPTY_EDIT });
 
-  const [saving, setSaving]               = useState(false);
-  const [toast, setToast]                 = useState<any>(null);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<any>(null);
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("admin_token")}` } });
   const showToast = (type: 'success' | 'error', message: string) => {
@@ -103,8 +103,8 @@ export default function ProgramsPage() {
   useEffect(() => {
     if (!localStorage.getItem("admin_token")) { router.push("/admin/login"); return; }
     load();
-    apiClient.get("/api/users/imams/", auth()).then(r => setImamsList(r.data)).catch(() => {});
-    apiClient.get("/api/students/", auth()).then(r => setAllStudents(r.data)).catch(() => {});
+    apiClient.get("/api/users/imams/", auth()).then(r => setImamsList(r.data)).catch(() => { });
+    apiClient.get("/api/students/", auth()).then(r => setAllStudents(r.data)).catch(() => { });
   }, []);
 
   const load = (keepDetail = false) =>
@@ -117,13 +117,13 @@ export default function ProgramsPage() {
     }).catch(() => router.push("/admin/login"));
 
   const loadStudents = () =>
-    apiClient.get("/api/students/", auth()).then(r => setAllStudents(r.data)).catch(() => {});
+    apiClient.get("/api/students/", auth()).then(r => setAllStudents(r.data)).catch(() => { });
 
   // ── Derived lists ──
   const programStudents = detailProgram
     ? allStudents.filter(s => String(s.program) === String(detailProgram.id))
     : [];
-  const activeStudents  = programStudents.filter(s => s.status !== 'waiting');
+  const activeStudents = programStudents.filter(s => s.status !== 'waiting');
   const waitingStudents = programStudents.filter(s => s.status === 'waiting');
 
   const applyFilters = (list: any[]) => {
@@ -134,7 +134,7 @@ export default function ProgramsPage() {
     );
     return r;
   };
-  const filteredActive  = applyFilters(activeStudents);
+  const filteredActive = applyFilters(activeStudents);
   const filteredWaiting = applyFilters(waitingStudents);
 
   const allChecked = filteredActive.length > 0 && filteredActive.every(s => checkedIds.has(s.id));
@@ -149,7 +149,7 @@ export default function ProgramsPage() {
   const openNew = () => { setForm({ ...PROG_EMPTY }); setAssignedImams([]); setSelectedImamId(''); setEditModal('new'); };
   const openEdit = (p: Program, e: React.MouseEvent) => {
     e.stopPropagation();
-    setForm({ name: p.name, description: p.description, registration_start: p.registration_start.slice(0,16), registration_end: p.registration_end.slice(0,16), interview_start: p.interview_start ? p.interview_start.slice(0,16) : '', interview_end: p.interview_end ? p.interview_end.slice(0,16) : '', max_registrations: p.max_registrations, max_waiting_list: p.max_waiting_list, max_interviews_per_day: p.max_interviews_per_day, is_active: p.is_active });
+    setForm({ name: p.name, description: p.description, registration_start: p.registration_start.slice(0, 16), registration_end: p.registration_end.slice(0, 16), interview_start: p.interview_start ? p.interview_start.slice(0, 16) : '', interview_end: p.interview_end ? p.interview_end.slice(0, 16) : '', max_registrations: p.max_registrations, max_waiting_list: p.max_waiting_list, max_interviews_per_day: p.max_interviews_per_day, is_active: p.is_active });
     setAssignedImams(p.imams_info || []); setSelectedImamId(''); setEditModal(p);
   };
   const handleSave = async () => {
@@ -218,7 +218,7 @@ export default function ProgramsPage() {
   };
 
   const openStudentEdit = (s: any) => {
-    setEditData({ full_name: s.full_name||'', email: s.email||'', phone: s.phone||'', gender: s.gender||'', birth_date: s.birth_date||'', birth_place: s.birth_place||'', current_address: s.current_address||'', education_level: s.education_level||'', university_major: s.university_major||'', social_status: s.social_status||'', professional_status: s.professional_status||'', quran_hizbs: s.quran_hizbs||0, status: s.status||'', notes: s.notes||'' });
+    setEditData({ full_name: s.full_name || '', email: s.email || '', phone: s.phone || '', gender: s.gender || '', birth_date: s.birth_date || '', birth_place: s.birth_place || '', current_address: s.current_address || '', education_level: s.education_level || '', university_major: s.university_major || '', social_status: s.social_status || '', professional_status: s.professional_status || '', quran_hizbs: s.quran_hizbs || 0, status: s.status || '', notes: s.notes || '' });
     setManageStudent(s); setEditOpen(true);
   };
 
@@ -298,7 +298,7 @@ export default function ProgramsPage() {
               <ArrowUpCircle size={12} />ترقية
             </button>
           ) : (
-            <button onClick={() => { setManageStudent(s); setIDate(s.interview_date ? s.interview_date.slice(0,16) : ''); setEditOpen(false); setNewPwd(''); }}
+            <button onClick={() => { setManageStudent(s); setIDate(s.interview_date ? s.interview_date.slice(0, 16) : ''); setEditOpen(false); setNewPwd(''); }}
               className="px-2.5 py-1.5 text-neutral-400 hover:text-purple hover:bg-purple/10 rounded-lg transition text-xs font-bold">
               إدارة
             </button>
@@ -323,7 +323,7 @@ export default function ProgramsPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-black text-neutral-900">إدارة البرامج</h1>
-          <p className="text-neutral-500 text-sm">أنشئ وعدّل برامج التسجيل، وعيّن الأئمة، وادر الطلاب</p>
+          <p className="text-neutral-500 text-sm">أنشئ وعدّل برامج التسجيل، وعيّن المسؤولين، وادر الطلاب</p>
         </div>
         <button onClick={openNew}
           className="flex items-center gap-2 bg-purple text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple/90 transition">
@@ -379,12 +379,12 @@ export default function ProgramsPage() {
                 <h2 className="text-lg font-black text-neutral-900">{detailProgram.name}</h2>
                 <div className="flex items-center gap-3 mt-1 flex-wrap">
                   {[
-                    { v: detailProgram.registered_count, l: 'مسجّل',  c: 'text-blue-600'    },
-                    { v: detailProgram.waiting_count,    l: 'انتظار', c: 'text-amber-600'   },
-                    { v: detailProgram.review_count,     l: 'مراجعة', c: 'text-purple'      },
-                    { v: detailProgram.interview_count,  l: 'مقابلة', c: 'text-indigo-600'  },
-                    { v: detailProgram.accepted_count,   l: 'مقبول',  c: 'text-emerald-600' },
-                    { v: detailProgram.rejected_count,   l: 'مرفوض',  c: 'text-red-500'     },
+                    { v: detailProgram.registered_count, l: 'مسجّل', c: 'text-blue-600' },
+                    { v: detailProgram.waiting_count, l: 'انتظار', c: 'text-amber-600' },
+                    { v: detailProgram.review_count, l: 'مراجعة', c: 'text-purple' },
+                    { v: detailProgram.interview_count, l: 'مقابلة', c: 'text-indigo-600' },
+                    { v: detailProgram.accepted_count, l: 'مقبول', c: 'text-emerald-600' },
+                    { v: detailProgram.rejected_count, l: 'غير مقبول', c: 'text-red-500' },
                   ].map(({ v, l, c }) => (
                     <span key={l} className="text-xs font-bold"><span className={c}>{v ?? 0}</span> <span className="text-neutral-400">{l}</span></span>
                   ))}
@@ -397,9 +397,9 @@ export default function ProgramsPage() {
             {/* Tabs */}
             <div className="flex border-b border-neutral-100 px-5 flex-shrink-0">
               {[
-                { key: 'students', label: 'الطلاب',   icon: Users,    count: activeStudents.length       },
-                { key: 'waiting',  label: 'الانتظار', icon: Hourglass, count: waitingStudents.length      },
-                { key: 'imams',    label: 'الأئمة',   icon: BookOpen, count: detailProgram.imams_info?.length ?? 0 },
+                { key: 'students', label: 'الطلاب', icon: Users, count: activeStudents.length },
+                { key: 'waiting', label: 'الانتظار', icon: Hourglass, count: waitingStudents.length },
+                { key: 'imams', label: 'المسؤولون', icon: BookOpen, count: detailProgram.imams_info?.length ?? 0 },
               ].map(({ key, label, icon: Icon, count }) => (
                 <button key={key} onClick={() => { setDetailTab(key as any); setStudentSearch(''); setStatusFilter(''); setCheckedIds(new Set()); }}
                   className={`flex items-center gap-2 px-4 py-3 text-sm font-black border-b-2 transition ${detailTab === key ? 'border-purple text-purple' : 'border-transparent text-neutral-400 hover:text-neutral-600'}`}>
@@ -507,15 +507,15 @@ export default function ProgramsPage() {
                           className="text-xs text-red-500 font-bold px-2 py-1 hover:bg-red-50 rounded-lg transition">إلغاء</button>
                       </div>
                     ))}
-                    {(detailProgram.imams_info?.length ?? 0) === 0 && <p className="text-neutral-400 font-bold text-sm text-center py-6">لا يوجد أئمة معيّنون</p>}
+                    {(detailProgram.imams_info?.length ?? 0) === 0 && <p className="text-neutral-400 font-bold text-sm text-center py-6">لا يوجد مسؤولون معيّنون</p>}
                   </div>
                   {imamsList.filter(i => !(detailProgram.imams_info || []).find(a => a.id === i.id)).length > 0 && (
                     <div className="border-t border-neutral-100 pt-4">
-                      <p className="text-xs font-black text-neutral-500 mb-2">إضافة إمام</p>
+                      <p className="text-xs font-black text-neutral-500 mb-2">إضافة مسؤول</p>
                       <div className="flex gap-2">
                         <select value={selectedImamId} onChange={e => setSelectedImamId(e.target.value)}
                           className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30">
-                          <option value="">-- اختر إمامًا --</option>
+                          <option value="">-- اختر مسؤولاً --</option>
                           {imamsList.filter(i => !(detailProgram.imams_info || []).find(a => a.id === i.id)).map(i => (
                             <option key={i.id} value={i.id}>{i.first_name} {i.last_name} ({i.email})</option>
                           ))}
@@ -551,12 +551,12 @@ export default function ProgramsPage() {
               <p className="text-xs font-black text-neutral-400 mb-2">تغيير الحالة</p>
               <div className="flex flex-wrap gap-2">
                 {[
-                  ['review',    'مراجعة',  'bg-purple text-white hover:bg-purple/90'],
-                  ['accepted',  'قبول',    'bg-emerald-500 text-white hover:bg-emerald-600'],
-                  ['rejected',  'رفض',     'bg-red-500 text-white hover:bg-red-600'],
-                  ['waiting',   'انتظار',  'bg-amber-100 text-amber-700 hover:bg-amber-200'],
-                  ['interview', 'مقابلة',  'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
-                  ['verified',  'مفعّل',   'bg-blue-100 text-blue-700 hover:bg-blue-200'],
+                  ['review', 'مراجعة', 'bg-purple text-white hover:bg-purple/90'],
+                  ['accepted', 'قبول', 'bg-emerald-500 text-white hover:bg-emerald-600'],
+                  ['rejected', 'رفض', 'bg-red-500 text-white hover:bg-red-600'],
+                  ['waiting', 'انتظار', 'bg-amber-100 text-amber-700 hover:bg-amber-200'],
+                  ['interview', 'مقابلة', 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
+                  ['verified', 'مفعّل', 'bg-blue-100 text-blue-700 hover:bg-blue-200'],
                 ].map(([s, l, cls]) => (
                   <button key={s} onClick={() => handleApprove(manageStudent.id, s)} disabled={saving}
                     className={`px-3 py-1.5 rounded-xl font-bold text-xs transition disabled:opacity-60 ${cls}`}>{l}</button>
@@ -653,12 +653,12 @@ export default function ProgramsPage() {
               <div><label className="block text-sm font-bold text-neutral-600 mb-1.5">نهاية فترة المقابلات</label><input type="datetime-local" value={form.interview_end} onChange={e => setForm({ ...form, interview_end: e.target.value })} className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" /></div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              {[['الحد الأقصى','max_registrations'],['قائمة الانتظار','max_waiting_list'],['مقابلات/يوم','max_interviews_per_day']].map(([l,k]) => (
+              {[['الحد الأقصى', 'max_registrations'], ['قائمة الانتظار', 'max_waiting_list'], ['مقابلات/يوم', 'max_interviews_per_day']].map(([l, k]) => (
                 <div key={k}><label className="block text-sm font-bold text-neutral-600 mb-1.5">{l}</label><input type="number" value={(form as any)[k]} onChange={e => setForm({ ...form, [k]: +e.target.value })} className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" /></div>
               ))}
             </div>
             <div className="border-t border-neutral-100 pt-4">
-              <p className="text-sm font-black text-neutral-700 mb-3">الأئمة</p>
+              <p className="text-sm font-black text-neutral-700 mb-3">المسؤولون</p>
               {assignedImams.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-3">
                   {assignedImams.map(i => <span key={i.id} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 bg-purple/10 text-purple rounded-full">{i.name}<button onClick={() => setAssignedImams(p => p.filter(a => a.id !== i.id))}><X size={12} /></button></span>)}
@@ -667,7 +667,7 @@ export default function ProgramsPage() {
               {availableImams.length > 0 && (
                 <div className="flex gap-2">
                   <select value={selectedImamId} onChange={e => setSelectedImamId(e.target.value)} className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30">
-                    <option value="">-- اختر إمامًا --</option>
+                    <option value="">-- اختر مسؤولاً --</option>
                     {availableImams.map(i => <option key={i.id} value={i.id}>{i.first_name} {i.last_name} ({i.email})</option>)}
                   </select>
                   <button onClick={addImam} className="flex items-center gap-1 px-4 py-2 bg-purple text-white rounded-xl text-sm font-bold hover:bg-purple/90 transition"><UserPlus size={14} />إضافة</button>

@@ -11,7 +11,7 @@ const cairo = Cairo({
 
 export const metadata: Metadata = {
   title: "برنامج اليوم الواحد | المركز الثقافي الإسلامي لولاية سطيف",
-  description: "فرصة واحدة .. تصنع الفرق. سجل الآن للانضمام إلى برنامج اليوم الواحد.",
+  description: "برنامج اليوم الواحد لتدريس العلوم الشرعية واللغوية ... خطواتك الأولى في التأصيل العلمي.",
 };
 
 export default function RootLayout({

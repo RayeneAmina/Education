@@ -7,7 +7,7 @@ const adminNav = [
   { href: "/admin/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/admin/programs", label: "البرامج", icon: BookOpen },
   { href: "/admin/students", label: "الطلاب", icon: Users },
-  { href: "/admin/users", label: "الأئمة", icon: UserCog },
+  { href: "/admin/users", label: "المسؤولون", icon: UserCog },
   { href: "/admin/settings", label: "إعدادات", icon: Settings },
 ];
 

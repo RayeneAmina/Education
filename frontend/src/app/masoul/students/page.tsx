@@ -537,7 +537,7 @@ function MasoulStudentsPage() {
       {/* ── Manage modal ── */}
       {selected && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" dir="rtl">
-          <div className="bg-white rounded-t-[28px] sm:rounded-[24px] w-full sm:max-w-lg p-5 sm:p-6 space-y-4 max-h-[94vh] overflow-y-auto">
+          <div className="bg-white rounded-t-[28px] sm:rounded-[24px] w-full sm:max-w-2xl p-5 sm:p-6 space-y-4 max-h-[94vh] overflow-y-auto">
 
             {/* Header */}
             <div className="flex items-start justify-between">
@@ -639,12 +639,12 @@ function MasoulStudentsPage() {
             <div className="border-t border-neutral-100 pt-4">
               <p className="text-sm font-bold text-neutral-600 mb-2">تأكيد موعد المقابلة</p>
               <input type="datetime-local" value={interviewDate} onChange={e => setInterviewDate(e.target.value)}
-                min={selected.program_registration_start ? toInputDT(selected.program_registration_start) : undefined}
-                max={selected.program_registration_end ? toInputDT(selected.program_registration_end) : undefined}
+                min={toInputDT(selected.program_interview_start || selected.program_registration_start || '')}
+                max={toInputDT(selected.program_interview_end || selected.program_registration_end || '')}
                 className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/30 mb-2" />
-              {selected.program_registration_start && (
+              {(selected.program_interview_start || selected.program_registration_start) && (
                 <p className="text-xs text-neutral-400 mb-3">
-                  ضمن فترة البرنامج: {toInputDT(selected.program_registration_start)} ← {toInputDT(selected.program_registration_end)}
+                  فترة المقابلات: {toInputDT(selected.program_interview_start || selected.program_registration_start)} ← {toInputDT(selected.program_interview_end || selected.program_registration_end)}
                 </p>
               )}
               <button onClick={handleSetInterview} disabled={saving || !interviewDate}

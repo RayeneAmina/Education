@@ -9,6 +9,9 @@ class Command(BaseCommand):
     help = 'Seed initial imam users and demo program'
 
     def handle(self, *args, **kwargs):
+        # ── Superuser: admin ──
+        self._create_superuser('admin', 'Admin', '', 'admin@centre-setif.dz', 'Admin@hsntech2025')
+
         # ── Imam: ybrihmat ──
         self._create_imam('ybrihmat', 'يونس', 'بريهمات', 'brihmat.info@gmail.com', 'Imam@hsntech2025', '0555000001')
 
@@ -36,6 +39,19 @@ class Command(BaseCommand):
         prog.save()
         action = 'Created' if created else 'Exists'
         self.stdout.write(f'  Program [{action}]: {prog.name}')
+
+    def _create_superuser(self, username, first, last, email, password):
+        user, created = User.objects.get_or_create(username=username, defaults={
+            'first_name': first, 'last_name': last, 'email': email,
+            'is_active': True, 'is_staff': True, 'is_superuser': True,
+        })
+        if not created:
+            user.is_staff = True
+            user.is_superuser = True
+        user.set_password(password)
+        user.save()
+        action = 'Created' if created else 'Updated'
+        self.stdout.write(f'  Superuser [{action}]: {username} / {password}')
 
     def _create_imam(self, username, first, last, email, password, phone):
         user, created = User.objects.get_or_create(username=username, defaults={

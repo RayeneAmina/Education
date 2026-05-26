@@ -70,6 +70,8 @@ function AdminStudentsPage() {
   const [saving, setSaving] = useState(false);
   const [newPwd, setNewPwd] = useState('');
   const [pwdSaving, setPwdSaving] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState('');
+  const [rejectionReason, setRejectionReason] = useState('');
   const [toast, setToast] = useState<any>(null);
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("admin_token")}` } });
@@ -133,18 +135,18 @@ function AdminStudentsPage() {
     setBulkLoading(true);
     try {
       const res = await apiClient.post('/api/students/bulk-notify/', { ids: [...checkedIds] }, auth());
-      showToast('success', `تم إرسال الإشعار لـ ${res.data.queued} طالب مقبول.`);
+      showToast('success', `تم إشعار ${res.data.notified} طالب بالنتيجة.`);
     } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشل الإرسال.'); }
     finally { setBulkLoading(false); }
   };
 
   // ── Single approve ──
-  const handleApprove = async (id: string, newStatus: string) => {
+  const handleApprove = async (id: string, newStatus: string, reason = '') => {
     setSaving(true);
     try {
-      await apiClient.patch(`/api/students/${id}/approve/`, { status: newStatus }, auth());
+      await apiClient.patch(`/api/students/${id}/approve/`, { status: newStatus, rejection_reason: reason }, auth());
       showToast('success', 'تم تحديث الحالة.');
-      load(); setSelected(null);
+      load(); setSelected(null); setPendingStatus(''); setRejectionReason('');
     } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشلت العملية.'); }
     finally { setSaving(false); }
   };
@@ -368,71 +370,164 @@ function AdminStudentsPage() {
         </div>
       </div>
 
-      {/* ── Manage modal ── */}
+      {/* ── Manage modal (full-screen) ── */}
       {selected && !editOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" dir="rtl">
-          <div className="bg-white rounded-[24px] w-full max-w-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-lg font-black text-neutral-900">{selected.full_name}</h2>
-                <p className="text-sm text-neutral-500">{selected.email}</p>
-                <p className="text-xs text-neutral-400">{selected.program_name || '—'}</p>
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-stretch sm:items-center justify-center" dir="rtl">
+          <div className="bg-white w-full h-full sm:h-auto sm:rounded-[24px] sm:max-w-4xl sm:max-h-[95vh] flex flex-col overflow-hidden">
+
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-100 flex-shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 bg-purple/10 rounded-2xl flex items-center justify-center text-purple font-black text-lg flex-shrink-0">
+                  {selected.full_name?.[0]}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-black text-neutral-900 truncate">{selected.full_name}</h2>
+                  <div className="flex items-center gap-2 text-xs text-neutral-400 flex-wrap">
+                    <span>{selected.email}</span>
+                    <span>·</span>
+                    <span>{selected.program_name || '—'}</span>
+                    {selected.candidate_code && <span className="text-purple font-black">{selected.candidate_code}</span>}
+                  </div>
+                </div>
               </div>
-              <button onClick={() => setSelected(null)}><XCircle size={20} className="text-neutral-400" /></button>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button onClick={() => { setSelected(null); setEditOpen(false); setPendingStatus(''); setRejectionReason(''); }}
+                  className="p-2 rounded-xl hover:bg-neutral-100 transition">
+                  <XCircle size={20} className="text-neutral-400" />
+                </button>
+              </div>
             </div>
 
-            {/* Status buttons */}
-            <div>
-              <p className="text-xs font-black text-neutral-400 mb-2">تغيير الحالة</p>
-              <div className="flex flex-wrap gap-2">
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+
+              {/* Info grid */}
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {[
-                  ['review', 'مراجعة', 'bg-purple text-white hover:bg-purple/90'],
-                  ['accepted', 'قبول', 'bg-emerald-500 text-white hover:bg-emerald-600'],
-                  ['rejected', 'رفض', 'bg-red-500 text-white hover:bg-red-600'],
-                  ['waiting', 'انتظار', 'bg-amber-100 text-amber-700 hover:bg-amber-200'],
-                  ['interview', 'مقابلة', 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
-                ].map(([s, l, cls]) => (
-                  <button key={s} onClick={() => handleApprove(selected.id, s)} disabled={saving}
-                    className={`px-3 py-2 rounded-xl font-bold text-sm transition disabled:opacity-60 ${cls}`}>{l}</button>
+                  { label: 'البريد',            value: selected.email },
+                  { label: 'الهاتف',            value: selected.phone },
+                  { label: 'الجنس',             value: selected.gender },
+                  { label: 'تاريخ الميلاد',     value: selected.birth_date },
+                  { label: 'مكان الميلاد',      value: selected.birth_place },
+                  { label: 'العنوان',            value: selected.current_address },
+                  { label: 'الحالة الاجتماعية', value: selected.social_status },
+                  { label: 'الوضع المهني',      value: selected.professional_status },
+                  { label: 'المستوى الدراسي',   value: selected.education_level },
+                  { label: 'التخصص',            value: selected.university_major },
+                  { label: 'أحزاب القرآن',     value: selected.quran_hizbs != null ? `${selected.quran_hizbs} حزب` : null },
+                  { label: 'دورات سابقة',      value: selected.previous_batches },
+                ].filter(f => f.value).map(({ label, value }) => (
+                  <div key={label} className="bg-neutral-50 rounded-xl px-3 py-2.5">
+                    <p className="text-[10px] text-neutral-400 font-bold">{label}</p>
+                    <p className="text-xs text-neutral-800 font-medium break-words">{value}</p>
+                  </div>
                 ))}
               </div>
-            </div>
 
-            {/* Interview date */}
-            <div className="border-t border-neutral-100 pt-4">
-              <p className="text-sm font-bold text-neutral-600 mb-2">تحديد موعد المقابلة</p>
+              {/* Interview date */}
               {selected.interview_date && (
-                <p className="text-xs text-indigo-600 font-bold mb-2">
-                  📅 الموعد الحالي: {new Date(selected.interview_date).toLocaleString('ar')}
-                </p>
+                <div className="flex items-center gap-3 bg-indigo-50 border border-indigo-200 rounded-2xl px-4 py-3">
+                  <Calendar size={16} className="text-indigo-500 flex-shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-xs text-indigo-400 font-bold">موعد المقابلة</p>
+                    <p className="text-sm text-indigo-700 font-black">
+                      {new Date(selected.interview_date).toLocaleString('ar', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  {selected.status === 'interview' && (
+                    <button onClick={() => handleApprove(selected.id, 'absent')} disabled={saving}
+                      className="px-3 py-1.5 bg-orange-100 text-orange-700 rounded-xl font-bold text-xs hover:bg-orange-200 disabled:opacity-60 transition">
+                      تغيب
+                    </button>
+                  )}
+                </div>
               )}
-              <input type="datetime-local" value={interviewDate} onChange={e => setIDate(e.target.value)}
-                min={toInputDT(selected.program_interview_start || selected.program_registration_start || '')}
-                max={toInputDT(selected.program_interview_end || selected.program_registration_end || '')}
-                className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30 mb-1" />
-              {(selected.program_interview_start || selected.program_registration_start) && (
-                <p className="text-xs text-neutral-400 mb-3">
-                  فترة المقابلات: {toInputDT(selected.program_interview_start || selected.program_registration_start)} ← {toInputDT(selected.program_interview_end || selected.program_registration_end)}
-                </p>
+              {selected.status === 'absent' && (
+                <div className="bg-orange-50 border border-orange-200 rounded-2xl px-4 py-3 text-sm text-orange-700 font-bold">
+                  ⚠ الطالب غائب عن المقابلة
+                </div>
               )}
-              <button onClick={handleSetInterview} disabled={saving || !interviewDate}
-                className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-2.5 rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-60 transition">
-                {saving ? <Loader2 size={15} className="animate-spin" /> : <Calendar size={15} />}
-                تحديد الموعد وإرسال الإشعار
-              </button>
-            </div>
+              {selected.rejection_reason && (
+                <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
+                  <p className="text-xs text-red-500 font-black mb-1">سبب الرفض</p>
+                  <p className="text-sm text-red-700">{selected.rejection_reason}</p>
+                </div>
+              )}
 
-            {/* Reset password */}
-            <div className="border-t border-neutral-100 pt-4">
-              <p className="text-sm font-bold text-neutral-600 mb-2">إعادة تعيين كلمة المرور</p>
-              <div className="flex gap-2">
-                <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)}
-                  placeholder="كلمة مرور جديدة (6 أحرف+)"
-                  className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
-                <button onClick={handleResetPassword} disabled={pwdSaving || newPwd.length < 6}
-                  className="px-4 py-2 bg-neutral-800 text-white rounded-xl font-bold text-sm disabled:opacity-50 hover:bg-neutral-900 transition">
-                  {pwdSaving ? <Loader2 size={14} className="animate-spin" /> : 'تعيين'}
-                </button>
+              <div className="grid sm:grid-cols-2 gap-5">
+                {/* Status change */}
+                <div className="border border-neutral-200 rounded-2xl p-4 space-y-3">
+                  <p className="text-sm font-black text-neutral-700">تغيير الحالة</p>
+                  <div className="flex flex-wrap gap-2">
+                    {([
+                      ['review',    'قيد المراجعة', 'bg-purple/10 text-purple hover:bg-purple hover:text-white'],
+                      ['interview', 'مقابلة',        'bg-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white'],
+                      ['absent',    'غياب',          'bg-orange-100 text-orange-700 hover:bg-orange-500 hover:text-white'],
+                      ['waiting',   'انتظار',        'bg-amber-100 text-amber-700 hover:bg-amber-500 hover:text-white'],
+                    ] as [string,string,string][]).map(([st, l, cls]) => (
+                      <button key={st} onClick={() => handleApprove(selected.id, st)} disabled={saving}
+                        className={`px-3 py-2 rounded-xl font-bold text-sm transition disabled:opacity-60 ${cls}`}>{l}</button>
+                    ))}
+                  </div>
+                  <div className="border-t border-neutral-100 pt-3 space-y-2">
+                    <p className="text-xs font-black text-neutral-500">قرار اللجنة</p>
+                    <div className="flex gap-2">
+                      <button onClick={() => setPendingStatus(pendingStatus === 'accepted' ? '' : 'accepted')}
+                        className={`flex-1 py-2 rounded-xl font-bold text-sm transition ${pendingStatus === 'accepted' ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}>
+                        قبول
+                      </button>
+                      <button onClick={() => setPendingStatus(pendingStatus === 'rejected' ? '' : 'rejected')}
+                        className={`flex-1 py-2 rounded-xl font-bold text-sm transition ${pendingStatus === 'rejected' ? 'bg-red-500 text-white' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}>
+                        رفض
+                      </button>
+                    </div>
+                    {pendingStatus === 'rejected' && (
+                      <textarea value={rejectionReason} onChange={e => setRejectionReason(e.target.value)}
+                        placeholder="سبب الرفض (اختياري)..." rows={2}
+                        className="w-full border border-red-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-200 resize-none" />
+                    )}
+                    {pendingStatus && (
+                      <button onClick={() => handleApprove(selected.id, pendingStatus, rejectionReason)} disabled={saving}
+                        className="w-full flex items-center justify-center gap-2 bg-neutral-800 text-white py-2.5 rounded-xl font-bold text-sm hover:bg-neutral-900 disabled:opacity-60 transition">
+                        {saving ? <Loader2 size={14} className="animate-spin" /> : null}
+                        تأكيد القرار ({pendingStatus === 'accepted' ? 'مقبول' : 'مرفوض'})
+                      </button>
+                    )}
+                    <p className="text-[10px] text-neutral-400">النتيجة مخفية عن الطالب حتى الإشعار</p>
+                  </div>
+                </div>
+
+                {/* Interview + password */}
+                <div className="border border-neutral-200 rounded-2xl p-4 space-y-3">
+                  <p className="text-sm font-black text-neutral-700">موعد المقابلة</p>
+                  <input type="datetime-local" value={interviewDate} onChange={e => setIDate(e.target.value)}
+                    min={toInputDT(selected.program_interview_start || selected.program_registration_start || '')}
+                    max={toInputDT(selected.program_interview_end || selected.program_registration_end || '')}
+                    className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
+                  {(selected.program_interview_start || selected.program_registration_start) && (
+                    <p className="text-xs text-neutral-400">
+                      فترة المقابلات: {toInputDT(selected.program_interview_start || selected.program_registration_start)} ← {toInputDT(selected.program_interview_end || selected.program_registration_end)}
+                    </p>
+                  )}
+                  <button onClick={handleSetInterview} disabled={saving || !interviewDate}
+                    className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-2.5 rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-60 transition">
+                    {saving ? <Loader2 size={14} className="animate-spin" /> : <Calendar size={14} />}
+                    تحديد الموعد وإرسال الإشعار
+                  </button>
+                  <div className="border-t border-neutral-100 pt-3">
+                    <p className="text-xs font-black text-neutral-500 mb-2">إعادة تعيين كلمة المرور</p>
+                    <div className="flex gap-2">
+                      <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)}
+                        placeholder="كلمة مرور جديدة (6+)"
+                        className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
+                      <button onClick={handleResetPassword} disabled={pwdSaving || newPwd.length < 6}
+                        className="px-3 py-2 bg-neutral-800 text-white rounded-xl font-bold text-sm disabled:opacity-50 hover:bg-neutral-900 transition">
+                        {pwdSaving ? <Loader2 size={13} className="animate-spin" /> : 'تعيين'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

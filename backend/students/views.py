@@ -375,8 +375,9 @@ class StudentViewSet(viewsets.ModelViewSet):
         enrollment = self.get_object()
         new_status = request.data.get('status')
         notes = request.data.get('notes', '')
+        rejection_reason = request.data.get('rejection_reason', '')
 
-        allowed = ['review', 'interview', 'accepted', 'rejected', 'waiting']
+        allowed = ['review', 'interview', 'accepted', 'rejected', 'waiting', 'absent']
         if new_status not in allowed:
             return Response({'error': 'الحالة غير صالحة.'}, status=400)
 
@@ -388,6 +389,11 @@ class StudentViewSet(viewsets.ModelViewSet):
         enrollment.status = new_status
         if notes:
             enrollment.notes = notes
+        if new_status == 'rejected' and rejection_reason:
+            enrollment.rejection_reason = rejection_reason
+        # Reset notification flag when result changes
+        if new_status in ('accepted', 'rejected'):
+            enrollment.result_notified = False
         enrollment.save()
         return Response(StudentEnrollmentSerializer(enrollment).data)
 
@@ -411,13 +417,19 @@ class StudentViewSet(viewsets.ModelViewSet):
         from .tasks import send_confirmation_email
         from celery import chain
         queued = 0
-        for enrollment in StudentEnrollment.objects.filter(id__in=ids, status='accepted').select_related('student'):
-            chain(
-                generate_student_pdf.s(str(enrollment.student_id), enrollment.id),
-                send_confirmation_email.s(str(enrollment.student_id), enrollment.id),
-            ).delay()
-            queued += 1
-        return Response({'queued': queued})
+        enrollments = StudentEnrollment.objects.filter(
+            id__in=ids, status__in=['accepted', 'rejected']
+        ).select_related('student')
+        for enrollment in enrollments:
+            enrollment.result_notified = True
+            enrollment.save(update_fields=['result_notified'])
+            if enrollment.status == 'accepted':
+                chain(
+                    generate_student_pdf.s(str(enrollment.student_id), enrollment.id),
+                    send_confirmation_email.s(str(enrollment.student_id), enrollment.id),
+                ).delay()
+                queued += 1
+        return Response({'queued': queued, 'notified': enrollments.count()})
 
     @action(detail=True, methods=['post'], url_path='promote-from-waiting')
     def promote_from_waiting(self, request, pk=None):

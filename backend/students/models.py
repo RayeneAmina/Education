@@ -105,13 +105,14 @@ class Student(models.Model):
 
 
 STATUS_CHOICES = [
-    ('pending', 'قيد التحقق'),
-    ('verified', 'تم التحقق من البريد'),
-    ('waiting', 'قائمة الانتظار'),
-    ('review', 'قيد المراجعة'),
+    ('pending',   'قيد التحقق'),
+    ('verified',  'تم التحقق من البريد'),
+    ('waiting',   'قائمة الانتظار'),
     ('interview', 'تم تحديد المقابلة'),
-    ('accepted', 'مقبول'),
-    ('rejected', 'غير-مقبول'),
+    ('absent',    'غائب عن المقابلة'),
+    ('review',    'قيد المراجعة'),
+    ('accepted',  'مقبول'),
+    ('rejected',  'غير مقبول'),
 ]
 
 
@@ -127,6 +128,8 @@ class StudentEnrollment(models.Model):
                                       verbose_name="رمز المترشح")
     score = models.IntegerField(null=True, blank=True, verbose_name="النتيجة")
     notes = models.TextField(blank=True, verbose_name="ملاحظات")
+    rejection_reason = models.TextField(blank=True, verbose_name="سبب الرفض")
+    result_notified = models.BooleanField(default=False, verbose_name="تم إشعار الطالب بالنتيجة")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -12,20 +12,21 @@ import { PageShell } from "@/components/PageShell";
 import { StudentSidebar } from "@/components/StudentSidebar";
 
 const STATUS: Record<string, { label: string; desc: string; color: string; bg: string; border: string; icon: React.ElementType; step: number }> = {
-  pending:   { label: 'قيد التحقق',       desc: 'يرجى تفعيل بريدك الإلكتروني.',                               color: 'text-neutral-500',  bg: 'bg-neutral-50',   border: 'border-neutral-200', icon: Clock,        step: 0 },
-  verified:  { label: 'تم التحقق',         desc: 'تم تفعيل بريدك. ملفك قيد المراجعة.',                          color: 'text-blue-600',     bg: 'bg-blue-50',      border: 'border-blue-200',    icon: CheckCircle2, step: 1 },
-  waiting:   { label: 'قائمة الانتظار',    desc: 'أنت في قائمة الانتظار. سيتم إعلامك عند توفر مقعد.',           color: 'text-amber-600',    bg: 'bg-amber-50',     border: 'border-amber-200',   icon: Hourglass,    step: 1 },
-  review:    { label: 'قيد المراجعة',      desc: 'ملفك يُراجع حالياً.',                                         color: 'text-purple-600',   bg: 'bg-purple-50',    border: 'border-purple-200',  icon: AlertCircle,  step: 2 },
-  interview: { label: 'تم تحديد المقابلة', desc: 'يرجى الحضور في الوقت المحدد.',                               color: 'text-indigo-600',   bg: 'bg-indigo-50',    border: 'border-indigo-200',  icon: Calendar,     step: 3 },
-  accepted:  { label: 'مقبول ✓',          desc: 'تهانينا! تم قبولك في البرنامج.',                               color: 'text-emerald-600',  bg: 'bg-emerald-50',   border: 'border-emerald-200', icon: CheckCircle2, step: 4 },
-  rejected:  { label: 'مرفوض',            desc: 'لم يتم قبول طلبك هذه المرة. يمكنك المحاولة مجدداً.',         color: 'text-red-500',      bg: 'bg-red-50',       border: 'border-red-200',     icon: XCircle,      step: -1 },
+  pending:   { label: 'قيد التحقق',        desc: 'يرجى تفعيل بريدك الإلكتروني.',                                    color: 'text-neutral-500', bg: 'bg-neutral-50',  border: 'border-neutral-200', icon: Clock,        step: 0 },
+  verified:  { label: 'تم التحقق',          desc: 'تم تفعيل بريدك. بانتظار تحديد موعد المقابلة.',                    color: 'text-blue-600',    bg: 'bg-blue-50',     border: 'border-blue-200',    icon: CheckCircle2, step: 1 },
+  waiting:   { label: 'قائمة الانتظار',     desc: 'أنت في قائمة الانتظار. سيتم إعلامك عند توفر مقعد.',              color: 'text-amber-600',   bg: 'bg-amber-50',    border: 'border-amber-200',   icon: Hourglass,    step: 1 },
+  interview: { label: 'تم تحديد المقابلة',  desc: 'يرجى الحضور في الموعد المحدد.',                                   color: 'text-indigo-600',  bg: 'bg-indigo-50',   border: 'border-indigo-200',  icon: Calendar,     step: 2 },
+  absent:    { label: 'غائب عن المقابلة',   desc: 'لم يتم تسجيل حضورك في موعد المقابلة.',                           color: 'text-orange-600',  bg: 'bg-orange-50',   border: 'border-orange-200',  icon: AlertCircle,  step: 2 },
+  review:    { label: 'قيد المراجعة',       desc: 'ملفك قيد المراجعة من قبل اللجنة. سيتم إعلامك بالنتيجة.',         color: 'text-purple-600',  bg: 'bg-purple-50',   border: 'border-purple-200',  icon: AlertCircle,  step: 3 },
+  accepted:  { label: 'مقبول ✓',            desc: 'تهانينا! تم قبولك في البرنامج.',                                  color: 'text-emerald-600', bg: 'bg-emerald-50',  border: 'border-emerald-200', icon: CheckCircle2, step: 4 },
+  rejected:  { label: 'غير مقبول',          desc: 'لم يتم قبول طلبك هذه المرة.',                                    color: 'text-red-500',     bg: 'bg-red-50',      border: 'border-red-200',     icon: XCircle,      step: 4 },
 };
 
 const STEPS = [
   { key: 'verified',  label: 'التحقق' },
-  { key: 'review',    label: 'المراجعة' },
   { key: 'interview', label: 'المقابلة' },
-  { key: 'accepted',  label: 'القبول' },
+  { key: 'review',    label: 'قيد المراجعة' },
+  { key: 'decision',  label: 'قرار اللجنة' },
 ];
 
 function daysUntil(dateStr: string) {
@@ -111,24 +112,33 @@ function EnrollmentCard({ enrollment, student, onUpdated }: { enrollment: any; s
         </div>
 
         {/* Progress steps */}
-        {enrollment.status !== 'rejected' && enrollment.status !== 'pending' && enrollment.status !== 'waiting' && (
+        {enrollment.status !== 'pending' && enrollment.status !== 'waiting' && (
           <div className="flex items-center gap-0">
             {STEPS.map((step, i) => {
-              const done = currentStep > i + 1;
-              const active = currentStep === i + 1;
+              const stepNum = i + 1;
+              const isDecision = step.key === 'decision';
+              const isAccepted = enrollment.status === 'accepted';
+              const isRejected = enrollment.status === 'rejected';
+              let done = currentStep > stepNum;
+              let active = currentStep === stepNum;
+              // Decision step: active when accepted or rejected
+              if (isDecision) { done = false; active = isAccepted || isRejected; }
+              const decisionColor = isRejected ? 'bg-red-500' : 'bg-emerald-500';
               return (
                 <div key={step.key} className="flex items-center flex-1 last:flex-none">
                   <div className="flex flex-col items-center gap-1">
                     <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-xs ${
+                      isDecision && active ? `${decisionColor} text-white ring-4 ring-neutral-100` :
                       done ? 'bg-emerald-500 text-white' :
                       active ? 'bg-indigo-600 text-white ring-4 ring-indigo-100' :
                       'bg-neutral-100 text-neutral-400'
                     }`}>
-                      {done ? <CheckCircle2 size={14} /> : i + 1}
+                      {done ? <CheckCircle2 size={14} /> : isDecision && isRejected ? <XCircle size={14} /> : i + 1}
                     </div>
-                    <p className={`text-[9px] font-bold text-center w-12 leading-tight ${
+                    <p className={`text-[9px] font-bold text-center w-14 leading-tight ${
+                      isDecision && active ? (isRejected ? 'text-red-500' : 'text-emerald-600') :
                       done ? 'text-emerald-600' : active ? 'text-indigo-600' : 'text-neutral-400'
-                    }`}>{step.label}</p>
+                    }`}>{isDecision && isAccepted ? 'مقبول' : isDecision && isRejected ? 'غير مقبول' : step.label}</p>
                   </div>
                   {i < STEPS.length - 1 && (
                     <div className={`flex-1 h-0.5 mb-4 mx-0.5 ${done ? 'bg-emerald-400' : 'bg-neutral-200'}`} />
@@ -140,7 +150,7 @@ function EnrollmentCard({ enrollment, student, onUpdated }: { enrollment: any; s
         )}
 
         {/* Interview date (request) */}
-        {enrollment.status === 'review' && (enrollment.program_interview_start || enrollment.program_registration_start) && (
+        {enrollment.status === 'verified' && (enrollment.program_interview_start || enrollment.program_registration_start) && (
           <div className="border border-purple-200 bg-purple-50 rounded-2xl p-4">
             <p className="text-sm font-black text-neutral-700 mb-3">اختر موعد مقابلتك</p>
             <div className="flex gap-2 mb-2">
@@ -210,6 +220,14 @@ function EnrollmentCard({ enrollment, student, onUpdated }: { enrollment: any; s
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
             <p className="text-xs font-black text-amber-700 mb-0.5">ملاحظة من الإدارة</p>
             <p className="text-xs text-amber-800 font-medium">{enrollment.notes}</p>
+          </div>
+        )}
+
+        {/* Rejection reason (only shown after notification) */}
+        {enrollment.status === 'rejected' && enrollment.rejection_reason && (
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-3">
+            <p className="text-xs font-black text-red-600 mb-0.5">سبب عدم القبول</p>
+            <p className="text-xs text-red-700 font-medium">{enrollment.rejection_reason}</p>
           </div>
         )}
       </div>

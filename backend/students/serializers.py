@@ -121,6 +121,8 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
     program_name = serializers.CharField(source='program.name', read_only=True)
     program_registration_start = serializers.DateTimeField(source='program.registration_start', read_only=True)
     program_registration_end = serializers.DateTimeField(source='program.registration_end', read_only=True)
+    program_interview_start = serializers.DateTimeField(source='program.interview_start', read_only=True, allow_null=True, default=None)
+    program_interview_end = serializers.DateTimeField(source='program.interview_end', read_only=True, allow_null=True, default=None)
 
     # Student personal fields (read + write through)
     student_id = serializers.UUIDField(source='student.id', read_only=True)
@@ -155,8 +157,9 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
             'center_programs', 'previous_batches', 'active_member', 'memorized_texts',
             'email_verified', 'document', 'student_created_at',
             'program', 'program_name', 'program_registration_start', 'program_registration_end',
+            'program_interview_start', 'program_interview_end',
             'status', 'status_display', 'interview_date', 'candidate_code', 'score', 'notes',
-            'created_at', 'updated_at',
+            'rejection_reason', 'result_notified', 'created_at', 'updated_at',
         ]
         read_only_fields = ['program', 'candidate_code', 'student_id', 'student_created_at']
 
@@ -267,7 +270,7 @@ class EnrollmentSelfSerializer(serializers.ModelSerializer):
             'program_interview_start', 'program_interview_end',
             'program_max_interviews_per_day', 'is_registration_open',
             'status', 'status_display', 'interview_date', 'candidate_code',
-            'score', 'notes', 'created_at',
+            'score', 'notes', 'rejection_reason', 'result_notified', 'created_at',
         ]
 
     def get_status_display(self, obj):
@@ -275,6 +278,15 @@ class EnrollmentSelfSerializer(serializers.ModelSerializer):
 
     def get_is_registration_open(self, obj):
         return obj.program.is_registration_open()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Hide final decision from student until admin/imam notifies them
+        if instance.status in ('accepted', 'rejected') and not instance.result_notified:
+            data['status'] = 'review'
+            data['status_display'] = 'قيد المراجعة'
+            data['rejection_reason'] = ''
+        return data
 
 
 class StudentSelfSerializer(serializers.ModelSerializer):

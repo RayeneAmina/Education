@@ -66,14 +66,14 @@ export default function TermsPage() {
             <div className="flex flex-col sm:flex-row gap-4">
                 <Link 
                     href="/"
-                    className="flex-1 px-8 py-4 rounded-2xl font-bold text-neutral-500 hover:bg-neutral-100 transition-all text-center"
+                    className="flex-1 px-5 py-3 sm:px-8 sm:py-4 rounded-2xl font-bold text-neutral-500 hover:bg-neutral-100 transition-all text-center text-sm sm:text-base"
                 >
                     إلغاء
                 </Link>
                 <button 
                     disabled={!accepted}
                     onClick={handleContinue}
-                    className={`flex-[2] px-8 py-4 rounded-2xl font-black text-xl transition-all shadow-lg ${
+                    className={`flex-[2] px-5 py-3 sm:px-8 sm:py-4 rounded-2xl font-black text-base sm:text-xl transition-all shadow-lg ${
                         accepted 
                         ? "bg-purple text-white hover:bg-purple-dark shadow-purple/20" 
                         : "bg-neutral-200 text-neutral-400 cursor-not-allowed"

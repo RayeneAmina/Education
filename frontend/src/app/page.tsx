@@ -77,14 +77,14 @@ export default function Home() {
         <div className="flex items-center gap-3">
           <Link
             href={studentHref}
-            className="flex items-center gap-2 px-4 py-2 rounded-full border-2 border-purple text-purple text-sm font-bold hover:bg-purple/5 transition"
+            className="flex items-center gap-2 px-3 py-2 sm:px-4 rounded-full border-2 border-purple text-purple text-sm font-bold hover:bg-purple/5 transition"
           >
             <User size={15} />
-            فضاء الطالب
+            <span className="hidden sm:inline">فضاء الطالب</span>
           </Link>
           <Link
             href="/register/terms"
-            className="bg-purple text-white px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm font-bold hover:bg-purple-dark transition-all shadow-lg shadow-purple/20"
+            className="bg-purple text-white px-3 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold hover:bg-purple-dark transition-all shadow-lg shadow-purple/20 whitespace-nowrap"
           >
             ابدأ التسجيل
           </Link>
@@ -148,14 +148,14 @@ export default function Home() {
             <div className="flex flex-col sm:flex-row gap-4">
               <Link
                 href="/register/terms"
-                className="group bg-purple text-white px-8 py-4 rounded-2xl text-lg font-bold hover:bg-purple-dark transition-all shadow-xl shadow-purple/30 flex items-center justify-center gap-3"
+                className="group bg-purple text-white px-5 py-3 sm:px-8 sm:py-4 rounded-2xl text-base sm:text-lg font-bold hover:bg-purple-dark transition-all shadow-xl shadow-purple/30 flex items-center justify-center gap-3"
               >
                 سجل الآن
                 <MoveLeft className="group-hover:-translate-x-1.5 transition-transform" size={20} />
               </Link>
               <Link
                 href={studentHref}
-                className="px-8 py-4 rounded-2xl text-lg font-bold text-purple border-2 border-purple hover:bg-purple/5 transition-all flex items-center justify-center gap-2"
+                className="px-5 py-3 sm:px-8 sm:py-4 rounded-2xl text-base sm:text-lg font-bold text-purple border-2 border-purple hover:bg-purple/5 transition-all flex items-center justify-center gap-2"
               >
                 <User size={18} />
                 فضاء الطالب

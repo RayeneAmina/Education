@@ -119,3 +119,21 @@ def mark_absent_students():
     count = absent.update(status='rejected', notes='غائب عن المقابلة')
     print(f'[mark_absent_students] Marked {count} enrollments as rejected (absent).')
     return count
+
+
+@shared_task(bind=True, max_retries=3)
+def send_rejection_email(self, student_id, enrollment_id=None):
+    try:
+        student = Student.objects.get(id=student_id)
+        if enrollment_id:
+            enrollment = StudentEnrollment.objects.select_related('program').get(id=enrollment_id)
+        else:
+            enrollment = student.enrollments.first()
+        reason = enrollment.rejection_reason if enrollment else ''
+        program_name = enrollment.program.name if enrollment else ''
+        success = EmailService.send_rejection_email(student.email, student.full_name, program_name, reason)
+        if not success:
+            raise Exception("EmailService returned False")
+    except Exception as e:
+        print(f"[send_rejection_email] Error: {e}")
+        raise self.retry(exc=e, countdown=60)

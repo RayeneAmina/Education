@@ -1,11 +1,11 @@
-from rest_framework import viewsets, status, permissions
+from rest_framework import viewsets, status, permissions, parsers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.conf import settings
-from .models import Student, Program, UserProfile, SMTPConfig, StudentEnrollment
+from .models import Student, Program, UserProfile, SMTPConfig, StudentEnrollment, CarouselSlide, SiteSettings
 from .serializers import (
     StudentRegistrationSerializer, EnrollmentPublicSerializer,
     StudentEnrollmentSerializer, ProgramSerializer, ImamUserSerializer,
@@ -374,11 +374,12 @@ class StudentViewSet(viewsets.ModelViewSet):
     def approve(self, request, pk=None):
         enrollment = self.get_object()
         new_status = request.data.get('status')
-        notes = request.data.get('notes', '')
+        notes = request.data.get('notes', None)
         rejection_reason = request.data.get('rejection_reason', '')
 
-        allowed = ['review', 'interview', 'accepted', 'rejected', 'waiting', 'absent']
-        if new_status not in allowed:
+        allowed = ['review', 'interview', 'accepted', 'rejected', 'waiting', 'absent',
+                   'pending', 'verified']
+        if new_status and new_status not in allowed:
             return Response({'error': 'الحالة غير صالحة.'}, status=400)
 
         user = request.user
@@ -386,11 +387,14 @@ class StudentViewSet(viewsets.ModelViewSet):
             if enrollment.program not in user.managed_programs.all():
                 return Response({'error': 'ليس لديك صلاحية لإدارة هذا الطالب.'}, status=403)
 
-        enrollment.status = new_status
-        if notes:
+        if new_status:
+            enrollment.status = new_status
+        if notes is not None:
             enrollment.notes = notes
         if new_status == 'rejected' and rejection_reason:
             enrollment.rejection_reason = rejection_reason
+        elif new_status == 'accepted':
+            enrollment.rejection_reason = ''
         # Reset notification flag when result changes
         if new_status in ('accepted', 'rejected'):
             enrollment.result_notified = False
@@ -420,6 +424,7 @@ class StudentViewSet(viewsets.ModelViewSet):
         enrollments = StudentEnrollment.objects.filter(
             id__in=ids, status__in=['accepted', 'rejected']
         ).select_related('student')
+        from .tasks import send_rejection_email
         for enrollment in enrollments:
             enrollment.result_notified = True
             enrollment.save(update_fields=['result_notified'])
@@ -428,6 +433,9 @@ class StudentViewSet(viewsets.ModelViewSet):
                     generate_student_pdf.s(str(enrollment.student_id), enrollment.id),
                     send_confirmation_email.s(str(enrollment.student_id), enrollment.id),
                 ).delay()
+                queued += 1
+            elif enrollment.status == 'rejected':
+                send_rejection_email.delay(str(enrollment.student_id), enrollment.id)
                 queued += 1
         return Response({'queued': queued, 'notified': enrollments.count()})
 
@@ -801,3 +809,203 @@ class SMTPTestView(APIView):
             return Response({'message': f'تم الإرسال إلى {to_email} بنجاح.'})
         except Exception as e:
             return Response({'error': f'فشل الإرسال: {str(e)}'}, status=400)
+
+
+# ── Carousel & Site Settings ──────────────────────────────────────────────────
+from .models import CarouselSlide, SiteSettings
+from .serializers import CarouselSlideSerializer, SiteSettingsSerializer
+
+
+class CarouselSlideViewSet(viewsets.ModelViewSet):
+    queryset = CarouselSlide.objects.all()
+    serializer_class = CarouselSlideSerializer
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve'):
+            return [permissions.AllowAny()]
+        return [IsAdminRole()]
+
+    def get_queryset(self):
+        qs = CarouselSlide.objects.all()
+        if self.action == 'list' and not self.request.user.is_authenticated:
+            qs = qs.filter(is_active=True)
+        return qs
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        ctx['request'] = self.request
+        return ctx
+
+    @action(detail=False, methods=['post'], permission_classes=[IsAdminRole])
+    def reorder(self, request):
+        ids = request.data.get('ids', [])
+        for idx, slide_id in enumerate(ids):
+            CarouselSlide.objects.filter(id=slide_id).update(order=idx)
+        return Response({'message': 'تم الترتيب.'})
+
+
+class SiteSettingsView(APIView):
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return [IsAdminRole()]
+
+    def get(self, request):
+        settings_obj = SiteSettings.get()
+        return Response(SiteSettingsSerializer(settings_obj, context={'request': request}).data)
+
+    def patch(self, request):
+        settings_obj = SiteSettings.get()
+        # Delete existing video file if a new one is being uploaded
+        if 'video_file' in request.FILES and settings_obj.video_file:
+            settings_obj.video_file.delete(save=False)
+        ser = SiteSettingsSerializer(settings_obj, data=request.data, partial=True, context={'request': request})
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(SiteSettingsSerializer(settings_obj, context={'request': request}).data)
+
+    def delete(self, request):
+        settings_obj = SiteSettings.get()
+        if settings_obj.video_file:
+            settings_obj.video_file.delete(save=False)
+            settings_obj.video_file = None
+            settings_obj.save()
+        return Response({'message': 'تم حذف الفيديو.'})
+
+
+class AllUsersView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        result = []
+
+        # Admins (superusers)
+        for u in User.objects.filter(is_superuser=True).select_related('profile').order_by('username'):
+            result.append({
+                'id': str(u.id),
+                'type': 'admin',
+                'role_label': 'مدير النظام',
+                'name': u.get_full_name() or u.username,
+                'first_name': u.first_name,
+                'last_name': u.last_name,
+                'username': u.username,
+                'email': u.email,
+                'is_active': u.is_active,
+            })
+
+        # Imams / Masoul (non-superuser staff with profile)
+        for u in User.objects.filter(is_superuser=False).select_related('profile').order_by('username'):
+            try:
+                role = u.profile.role
+                role_label = {'imam': 'إمام / مسؤول', 'admin': 'مدير'}.get(role, role)
+            except Exception:
+                continue
+            result.append({
+                'id': str(u.id),
+                'type': 'imam',
+                'role_label': role_label,
+                'name': u.get_full_name() or u.username,
+                'first_name': u.first_name,
+                'last_name': u.last_name,
+                'username': u.username,
+                'email': u.email,
+                'phone': getattr(u, 'profile', None) and u.profile.phone or '',
+                'is_active': u.is_active,
+            })
+
+        # Students
+        for s in Student.objects.order_by('-created_at'):
+            result.append({
+                'id': str(s.id),
+                'type': 'student',
+                'role_label': 'طالب',
+                'name': s.full_name,
+                'username': '',
+                'email': s.email,
+                'phone': s.phone,
+                'is_active': s.email_verified,
+                'status': s.enrollments.first().status if s.enrollments.exists() else 'pending',
+                'enrollment_code': s.enrollments.first().candidate_code if s.enrollments.exists() else '',
+            })
+
+        return Response(result)
+
+
+class UserDetailView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def patch(self, request, user_type, pk):
+        data = request.data
+        if user_type == 'admin':
+            try:
+                user = User.objects.get(id=pk, is_superuser=True)
+            except User.DoesNotExist:
+                return Response({'error': 'المستخدم غير موجود.'}, status=404)
+            if 'first_name' in data: user.first_name = data['first_name']
+            if 'last_name'  in data: user.last_name  = data['last_name']
+            if 'email'      in data: user.email       = data['email']
+            if data.get('password'):  user.set_password(data['password'])
+            user.save()
+            return Response({'success': True})
+
+        elif user_type == 'imam':
+            try:
+                user = User.objects.select_related('profile').get(id=pk, is_superuser=False)
+            except User.DoesNotExist:
+                return Response({'error': 'المستخدم غير موجود.'}, status=404)
+            if 'first_name' in data: user.first_name = data['first_name']
+            if 'last_name'  in data: user.last_name  = data['last_name']
+            if 'email'      in data: user.email       = data['email']
+            if data.get('password'):  user.set_password(data['password'])
+            user.save()
+            if 'phone' in data:
+                profile, _ = UserProfile.objects.get_or_create(user=user, defaults={'role': 'imam'})
+                profile.phone = data['phone']
+                profile.save()
+            return Response({'success': True})
+
+        elif user_type == 'student':
+            try:
+                student = Student.objects.get(id=pk)
+            except Student.DoesNotExist:
+                return Response({'error': 'الطالب غير موجود.'}, status=404)
+            if 'full_name' in data: student.full_name = data['full_name']
+            if 'email'     in data: student.email     = data['email']
+            if 'phone'     in data: student.phone     = data['phone']
+            if data.get('password'):  student.set_password(data['password'])
+            student.save()
+            return Response({'success': True})
+
+        return Response({'error': 'نوع مستخدم غير معروف.'}, status=400)
+
+    def delete(self, request, user_type, pk):
+        if user_type == 'admin':
+            try:
+                user = User.objects.get(id=pk, is_superuser=True)
+            except User.DoesNotExist:
+                return Response({'error': 'المستخدم غير موجود.'}, status=404)
+            if user == request.user:
+                return Response({'error': 'لا يمكنك حذف حسابك الخاص.'}, status=400)
+            user.delete()
+            return Response(status=204)
+
+        elif user_type == 'imam':
+            try:
+                user = User.objects.get(id=pk, is_superuser=False)
+            except User.DoesNotExist:
+                return Response({'error': 'المستخدم غير موجود.'}, status=404)
+            user.delete()
+            return Response(status=204)
+
+        elif user_type == 'student':
+            try:
+                student = Student.objects.get(id=pk)
+            except Student.DoesNotExist:
+                return Response({'error': 'الطالب غير موجود.'}, status=404)
+            student.delete()
+            return Response(status=204)
+
+        return Response({'error': 'نوع مستخدم غير معروف.'}, status=400)

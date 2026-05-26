@@ -192,3 +192,37 @@ class SMTPConfig(models.Model):
 
     def __str__(self):
         return f"SMTP: {self.host}:{self.port} ({self.username})"
+
+
+class CarouselSlide(models.Model):
+    image = models.ImageField(upload_to='carousel/', verbose_name='الصورة')
+    alt_text = models.CharField(max_length=200, blank=True, verbose_name='النص البديل')
+    order = models.PositiveIntegerField(default=0, verbose_name='الترتيب')
+    is_active = models.BooleanField(default=True, verbose_name='نشط')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+        verbose_name = 'شريحة الكاروسيل'
+
+    def __str__(self):
+        return self.alt_text or f'شريحة {self.id}'
+
+
+class SiteSettings(models.Model):
+    video_url = models.URLField(blank=True, verbose_name='رابط الفيديو (YouTube)')
+    video_file = models.FileField(upload_to='videos/', blank=True, null=True, verbose_name='ملف الفيديو')
+    video_title = models.CharField(max_length=200, blank=True, default='كيفية التسجيل في الموقع', verbose_name='عنوان الفيديو')
+    video_subtitle = models.CharField(max_length=400, blank=True, default='شاهد خطوات التسجيل بالتفصيل', verbose_name='وصف الفيديو')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'إعدادات الموقع'
+
+    @classmethod
+    def get(cls):
+        obj, _ = cls.objects.get_or_create(id=1)
+        return obj
+
+    def __str__(self):
+        return 'إعدادات الموقع'

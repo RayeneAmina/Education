@@ -188,3 +188,59 @@ class EmailService:
         except Exception as e:
             print(f'[EmailService] Error sending password reset email: {e}')
             return False
+
+    @classmethod
+    def send_rejection_email(cls, to_email: str, full_name: str, program_name: str = '', rejection_reason: str = '') -> bool:
+        subject = "نتيجة طلب التسجيل — برنامج اليوم الواحد"
+        reason_block = f"""
+              <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:20px;margin:20px 0;">
+                <p style="color:#991B1B;font-size:13px;font-weight:bold;margin:0 0 8px;">سبب الرفض:</p>
+                <p style="color:#7F1D1D;font-size:14px;margin:0;line-height:1.7;">{rejection_reason}</p>
+              </div>""" if rejection_reason else ""
+        html_content = f"""
+        <!DOCTYPE html>
+        <html lang="ar" dir="rtl">
+        <head><meta charset="UTF-8"></head>
+        <body style="margin:0;padding:0;background:#F9FAFB;font-family:Arial,sans-serif;">
+          <div style="max-width:600px;margin:40px auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E5E7EB;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+            <div style="background:linear-gradient(135deg,#7F1D1D 0%,#DC2626 100%);padding:40px 32px;text-align:center;">
+              <div style="font-size:48px;margin-bottom:12px;">📋</div>
+              <h1 style="color:#FFFFFF;margin:0;font-size:22px;font-weight:900;">نتيجة طلب التسجيل</h1>
+              <p style="color:#FECACA;margin-top:8px;font-size:15px;">{program_name}</p>
+            </div>
+            <div style="padding:40px 32px;text-align:right;">
+              <p style="font-size:15px;color:#374151;line-height:1.9;margin:0 0 20px;">
+                أخي/أختي الكريم(ة) <strong style="color:#7F1D1D;">{full_name}</strong>،<br>
+                شكراً لتقديم طلب التسجيل واهتمامكم بالبرنامج.
+              </p>
+              <div style="background:#FEF2F2;border:2px solid #FECACA;border-radius:12px;padding:24px;text-align:center;margin:24px 0;">
+                <p style="color:#991B1B;font-size:16px;font-weight:900;margin:0;">نأسف لإعلامكم بعدم قبول طلبكم في هذه الدورة.</p>
+              </div>
+              {reason_block}
+              <div style="background:#FEF9EC;border-right:4px solid #D4AF37;border-radius:8px;padding:16px;margin-top:24px;">
+                <p style="color:#92400E;font-size:13px;margin:0;line-height:1.7;">
+                  نتمنى لكم التوفيق، ونرحب بمشاركتكم في الدورات القادمة إن شاء الله.
+                </p>
+              </div>
+            </div>
+            <div style="background:#F3F4F6;padding:20px 32px;text-align:center;border-top:1px solid #E5E7EB;">
+              <p style="color:#6B7280;font-size:12px;margin:0;">إدارة برنامج اليوم الواحد — المركز الثقافي الإسلامي لولاية سطيف</p>
+            </div>
+          </div>
+        </body>
+        </html>
+        """
+        try:
+            msg = EmailMultiAlternatives(
+                subject=subject,
+                body=f"نتيجة طلب التسجيل: لم يتم قبول طلبكم في هذه الدورة.",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[to_email],
+            )
+            msg.attach_alternative(html_content, "text/html")
+            msg.send()
+            print(f"[EmailService] Rejection email sent to {to_email}")
+            return True
+        except Exception as e:
+            print(f"[EmailService] Error sending rejection email: {e}")
+            return False

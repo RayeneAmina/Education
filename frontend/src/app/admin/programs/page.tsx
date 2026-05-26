@@ -370,8 +370,8 @@ export default function ProgramsPage() {
 
       {/* ══════════ DETAIL PANEL ══════════ */}
       {detailProgram && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-stretch sm:items-center justify-center p-0 sm:p-4" dir="rtl">
-          <div className="bg-white w-full h-full sm:h-auto sm:rounded-[24px] sm:max-w-6xl sm:max-h-[95vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-6" dir="rtl">
+          <div className="bg-white w-full h-full rounded-[20px] flex flex-col overflow-hidden shadow-2xl">
 
             {/* Header */}
             <div className="flex items-center justify-between p-5 border-b border-neutral-100 flex-shrink-0">

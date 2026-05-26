@@ -11,30 +11,6 @@ import institutionLogo from "@/images/institution_logo.png";
 import programLogo from "@/images/program_logo.png";
 import { apiClient } from "@/lib/api";
 
-// ── Carousel images (Unsplash – educational / Islamic center theme) ──────────
-const CAROUSEL_IMAGES = [
-  {
-    src: "/images/carousel/slide1.jpg",
-    alt: "طلاب في قاعة الدراسة",
-  },
-  {
-    src: "/images/carousel/slide2.jpg",
-    alt: "حلقة قرآنية",
-  },
-  {
-    src: "/images/carousel/slide3.jpg",
-    alt: "مكتبة ودراسة",
-  },
-  {
-    src: "/images/carousel/slide4.jpg",
-    alt: "ورشة تعليمية",
-  },
-  {
-    src: "/images/carousel/slide5.jpg",
-    alt: "حفل ختامي",
-  },
-];
-
 // ── Registration steps ────────────────────────────────────────────────────────
 const STEPS = [
   { icon: FileText, label: "قراءة الشروط والموافقة عليها" },
@@ -47,6 +23,8 @@ export default function Home() {
   const [carouselIdx, setCarouselIdx]       = useState(0);
   const [isRegistrationOpen, setIsOpen]     = useState<boolean | null>(null);
   const [videoPlaying, setVideoPlaying]     = useState(false);
+  const [carouselImages, setCarouselImages] = useState<{src: string; alt: string}[]>([]);
+  const [siteSettings, setSiteSettings]    = useState({ video_url: "", video_file_url: "", video_title: "كيفية التسجيل في الموقع", video_subtitle: "شاهد خطوات التسجيل بالتفصيل وإنشاء حسابك وإرسال طلب التسجيل بسهولة" });
 
   // ── Load student auth state
   useEffect(() => {
@@ -61,9 +39,19 @@ export default function Home() {
       .catch(() => setIsOpen(false));
   }, []);
 
+  // ── Load dynamic carousel + site settings
+  useEffect(() => {
+    apiClient.get("/api/carousel/").then(r => {
+      const slides = r.data.filter((s: any) => s.is_active);
+      if (slides.length > 0) setCarouselImages(slides.map((s: any) => ({ src: s.image_url, alt: s.alt_text })));
+    }).catch(() => {});
+    apiClient.get("/api/settings/site/").then(r => setSiteSettings(r.data)).catch(() => {});
+  }, []);
+
   // ── Carousel auto-play
-  const next = useCallback(() => setCarouselIdx(i => (i + 1) % CAROUSEL_IMAGES.length), []);
-  const prev = useCallback(() => setCarouselIdx(i => (i - 1 + CAROUSEL_IMAGES.length) % CAROUSEL_IMAGES.length), []);
+  const carouselLen = carouselImages.length || 1;
+  const next = useCallback(() => setCarouselIdx(i => (i + 1) % carouselLen), [carouselLen]);
+  const prev = useCallback(() => setCarouselIdx(i => (i - 1 + carouselLen) % carouselLen), [carouselLen]);
 
   useEffect(() => {
     const t = setInterval(next, 4500);
@@ -187,7 +175,7 @@ export default function Home() {
               <AnimatePresence mode="wait">
                 <motion.img
                   key={`bg-${carouselIdx}`}
-                  src={CAROUSEL_IMAGES[carouselIdx].src}
+                  src={carouselImages[carouselIdx % carouselLen]?.src || "/images/carousel/slide1.jpg"}
                   alt=""
                   className="absolute inset-0 w-full h-full object-cover blur-lg opacity-40 pointer-events-none scale-105"
                   initial={{ opacity: 0 }}
@@ -201,8 +189,8 @@ export default function Home() {
               <AnimatePresence mode="wait">
                 <motion.img
                   key={carouselIdx}
-                  src={CAROUSEL_IMAGES[carouselIdx].src}
-                  alt={CAROUSEL_IMAGES[carouselIdx].alt}
+                  src={carouselImages[carouselIdx % carouselLen]?.src || "/images/carousel/slide1.jpg"}
+                  alt={carouselImages[carouselIdx % carouselLen]?.alt || ""}
                   className="relative z-10 max-w-full max-h-full object-contain"
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -232,7 +220,7 @@ export default function Home() {
 
               {/* Dot navigation */}
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-                {CAROUSEL_IMAGES.map((_, i) => (
+                {(carouselImages.length > 0 ? carouselImages : [{src:"",alt:""}]).map((_, i) => (
                   <button
                     key={i}
                     onClick={() => setCarouselIdx(i)}
@@ -263,11 +251,11 @@ export default function Home() {
             className="text-center mb-10"
           >
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-neutral-900 mb-3">
-              كيفية التسجيل في الموقع
+              {siteSettings.video_title || "كيفية التسجيل في الموقع"}
             </h2>
             <div className="w-12 h-1 bg-purple rounded-full mx-auto mb-4" />
             <p className="text-neutral-500 text-sm sm:text-base font-medium max-w-xl mx-auto leading-relaxed">
-              شاهد خطوات التسجيل بالتفصيل وإنشاء حسابك وإرسال طلب التسجيل بسهولة
+              {siteSettings.video_subtitle}
             </p>
           </motion.div>
 
@@ -283,11 +271,16 @@ export default function Home() {
             >
               <div className="relative rounded-3xl overflow-hidden bg-neutral-900 shadow-2xl shadow-neutral-900/20 aspect-video">
                 {/* Placeholder thumbnail */}
-                <img
-                  src="https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=900&q=80"
-                  alt="فيديو تعليمي"
-                  className="absolute inset-0 w-full h-full object-cover opacity-60"
-                />
+                {siteSettings.video_file_url ? (
+                  <video src={siteSettings.video_file_url}
+                    className="absolute inset-0 w-full h-full object-cover opacity-60" />
+                ) : (
+                  <img
+                    src={(() => { const id = siteSettings.video_url?.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([-\w]{11})/)?.[1]; return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : "https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=900&q=80"; })()}
+                    alt="فيديو تعليمي"
+                    className="absolute inset-0 w-full h-full object-cover opacity-60"
+                  />
+                )}
 
                 {/* Play button */}
                 {!videoPlaying && (
@@ -309,10 +302,26 @@ export default function Home() {
                   </button>
                 )}
 
-                {/* If playing, show iframe placeholder */}
-                {videoPlaying && (
+                {/* Uploaded video file */}
+                {videoPlaying && siteSettings.video_file_url && (
+                  <video
+                    className="absolute inset-0 w-full h-full object-contain bg-black"
+                    src={siteSettings.video_file_url}
+                    autoPlay controls
+                  />
+                )}
+                {/* YouTube iframe */}
+                {videoPlaying && !siteSettings.video_file_url && siteSettings.video_url && (
+                  <iframe
+                    className="absolute inset-0 w-full h-full"
+                    src={`${siteSettings.video_url.includes("youtube") ? siteSettings.video_url.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/") : siteSettings.video_url}?autoplay=1`}
+                    allow="autoplay; encrypted-media"
+                    allowFullScreen
+                  />
+                )}
+                {videoPlaying && !siteSettings.video_file_url && !siteSettings.video_url && (
                   <div className="absolute inset-0 flex items-center justify-center bg-neutral-900">
-                    <p className="text-white/60 text-sm font-medium">أضف رابط الفيديو هنا</p>
+                    <p className="text-white/60 text-sm font-medium">لم يتم تحديد رابط الفيديو بعد</p>
                   </div>
                 )}
               </div>

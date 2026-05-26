@@ -5,6 +5,8 @@ from .views import (
     StudentLoginView, StudentMeView, StudentProgramsView,
     StudentForgotPasswordView, StudentResetPasswordView,
     SMTPSettingsView, SMTPTestView,
+    CarouselSlideViewSet, SiteSettingsView,
+    AllUsersView, UserDetailView,
 )
 
 router = DefaultRouter()
@@ -12,6 +14,7 @@ router.register(r'students', StudentViewSet, basename='student')
 router.register(r'programs', ProgramViewSet, basename='program')
 router.register(r'users/imams', ImamUserViewSet, basename='imam-user')
 router.register(r'users/admins', AdminUserViewSet, basename='admin-user')
+router.register(r'carousel', CarouselSlideViewSet, basename='carousel')
 
 urlpatterns = [
     path('', include(router.urls)),
@@ -22,4 +25,8 @@ urlpatterns = [
     path('auth/student/reset-password/', StudentResetPasswordView.as_view(), name='student-reset-password'),
     path('settings/smtp/', SMTPSettingsView.as_view(), name='smtp-settings'),
     path('settings/smtp/test/', SMTPTestView.as_view(), name='smtp-test'),
+    path('settings/site/', SiteSettingsView.as_view(), name='site-settings'),
+    path('settings/site/video/', SiteSettingsView.as_view(), name='site-settings-video'),
+    path('users/all/', AllUsersView.as_view(), name='all-users'),
+    path('users/all/<str:user_type>/<str:pk>/', UserDetailView.as_view(), name='user-detail'),
 ]

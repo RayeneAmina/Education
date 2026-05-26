@@ -17,6 +17,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   waiting: { label: 'انتظار', color: 'bg-amber-100 text-amber-700' },
   review: { label: 'مراجعة', color: 'bg-purple/10 text-purple' },
   interview: { label: 'مقابلة', color: 'bg-indigo-100 text-indigo-700' },
+  absent:    { label: 'غائب',   color: 'bg-orange-100 text-orange-700' },
   accepted: { label: 'مقبول', color: 'bg-emerald-100 text-emerald-700' },
   rejected: { label: 'مرفوض', color: 'bg-red-100 text-red-700' },
 };
@@ -72,6 +73,8 @@ function AdminStudentsPage() {
   const [pwdSaving, setPwdSaving] = useState(false);
   const [pendingStatus, setPendingStatus] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [noteSaving, setNoteSaving] = useState(false);
   const [toast, setToast] = useState<any>(null);
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("admin_token")}` } });
@@ -103,7 +106,7 @@ function AdminStudentsPage() {
   const selectedProgram = programs.find(p => String(p.id) === String(programFilter));
   const allChecked = filtered.length > 0 && filtered.every(s => checkedIds.has(s.id));
   const someChecked = checkedIds.size > 0;
-  const acceptedChecked = filtered.filter(s => checkedIds.has(s.id) && s.status === 'accepted').length;
+  const notifiableChecked = filtered.filter(s => checkedIds.has(s.id) && (s.status === 'accepted' || s.status === 'rejected') && !s.result_notified).length;
 
   const toggleCheck = (id: string) => {
     setCheckedIds(prev => {
@@ -140,13 +143,40 @@ function AdminStudentsPage() {
     finally { setBulkLoading(false); }
   };
 
+  // ── Notify single student ──
+  const handleNotifyOne = async (id: string) => {
+    setSaving(true);
+    try {
+      const res = await apiClient.post('/api/students/bulk-notify/', { ids: [id] }, auth());
+      showToast('success', 'تم إشعار الطالب بالنتيجة.');
+      load();
+      setSelected(prev => prev ? { ...prev, result_notified: true } : prev);
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشل الإرسال.'); }
+    finally { setSaving(false); }
+  };
+
+  // ── Save note ──
+  const handleSaveNote = async () => {
+    if (!selected) return;
+    setNoteSaving(true);
+    try {
+      const res = await apiClient.patch(`/api/students/${selected.id}/approve/`, { status: selected.status, notes: noteText }, auth());
+      showToast('success', 'تم حفظ الملاحظة.');
+      setSelected((prev: any) => prev ? { ...prev, notes: res.data.notes } : prev);
+      load();
+    } catch (e: any) { showToast('error', 'فشل الحفظ.'); }
+    finally { setNoteSaving(false); }
+  };
+
   // ── Single approve ──
   const handleApprove = async (id: string, newStatus: string, reason = '') => {
     setSaving(true);
     try {
-      await apiClient.patch(`/api/students/${id}/approve/`, { status: newStatus, rejection_reason: reason }, auth());
+      const res = await apiClient.patch(`/api/students/${id}/approve/`, { status: newStatus, rejection_reason: reason }, auth());
       showToast('success', 'تم تحديث الحالة.');
-      load(); setSelected(null); setPendingStatus(''); setRejectionReason('');
+      setSelected((prev: any) => prev ? { ...prev, ...res.data } : prev);
+      setPendingStatus(''); setRejectionReason('');
+      load();
     } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشلت العملية.'); }
     finally { setSaving(false); }
   };
@@ -156,9 +186,10 @@ function AdminStudentsPage() {
     if (!selected || !interviewDate) return;
     setSaving(true);
     try {
-      await apiClient.patch(`/api/students/${selected.id}/set-interview/`, { interview_date: interviewDate }, auth());
+      const res = await apiClient.patch(`/api/students/${selected.id}/set-interview/`, { interview_date: interviewDate }, auth());
       showToast('success', 'تم تحديد موعد المقابلة وإرسال الإشعار.');
-      load(); setSelected(null);
+      setSelected((prev: any) => prev ? { ...prev, ...res.data } : prev);
+      load();
     } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشلت العملية.'); }
     finally { setSaving(false); }
   };
@@ -276,7 +307,7 @@ function AdminStudentsPage() {
         <div className="relative flex-1">
           <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="ابحث بالاسم أو البريد أو الرمز..."
+            type="search" placeholder="ابحث بالاسم أو البريد أو الرمز..."
             className="w-full pr-9 pl-4 py-2 border border-neutral-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
         </div>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
@@ -301,11 +332,11 @@ function AdminStudentsPage() {
               {bulkLoading ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
               تطبيق
             </button>
-            {acceptedChecked > 0 && (
+            {notifiableChecked > 0 && (
               <button onClick={handleBulkNotify} disabled={bulkLoading}
                 className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm disabled:opacity-60 transition hover:bg-emerald-700">
                 {bulkLoading ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
-                إشعار المقبولين ({acceptedChecked})
+                إشعار بالنتائج ({notifiableChecked})
               </button>
             )}
           </div>
@@ -348,7 +379,7 @@ function AdminStudentsPage() {
                   <td className="px-4 py-3 text-neutral-400 text-xs">{new Date(s.student_created_at || s.created_at).toLocaleDateString('ar')}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
-                      <button onClick={() => { setSelected(s); setIDate(s.interview_date ? s.interview_date.slice(0, 16) : ''); setEditOpen(false); }}
+                      <button onClick={() => { setSelected(s); setIDate(s.interview_date ? s.interview_date.slice(0, 16) : ''); setEditOpen(false); setNoteText(s.notes || ''); setPendingStatus(''); setRejectionReason(''); }}
                         className="p-1.5 text-neutral-400 hover:text-purple hover:bg-purple/10 rounded-lg transition text-xs font-bold">
                         إدارة
                       </button>
@@ -372,8 +403,8 @@ function AdminStudentsPage() {
 
       {/* ── Manage modal (full-screen) ── */}
       {selected && !editOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-stretch sm:items-center justify-center" dir="rtl">
-          <div className="bg-white w-full h-full sm:h-auto sm:rounded-[24px] sm:max-w-4xl sm:max-h-[95vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-6" dir="rtl">
+          <div className="bg-white w-full h-full rounded-[20px] flex flex-col overflow-hidden shadow-2xl">
 
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-100 flex-shrink-0">
@@ -392,7 +423,7 @@ function AdminStudentsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                <button onClick={() => { setSelected(null); setEditOpen(false); setPendingStatus(''); setRejectionReason(''); }}
+                <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setSelected(null); setEditOpen(false); setPendingStatus(''); setRejectionReason(''); }}
                   className="p-2 rounded-xl hover:bg-neutral-100 transition">
                   <XCircle size={20} className="text-neutral-400" />
                 </button>
@@ -448,12 +479,28 @@ function AdminStudentsPage() {
                   ⚠ الطالب غائب عن المقابلة
                 </div>
               )}
-              {selected.rejection_reason && (
+              {selected.rejection_reason && selected.status === 'rejected' && (
                 <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
                   <p className="text-xs text-red-500 font-black mb-1">سبب الرفض</p>
                   <p className="text-sm text-red-700">{selected.rejection_reason}</p>
                 </div>
               )}
+
+              {/* Notes section */}
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+                <p className="text-xs font-black text-amber-700">ملاحظة (مرئية للإدارة فقط)</p>
+                {selected.notes && !noteText && (
+                  <p className="text-sm text-amber-800 font-bold">{selected.notes}</p>
+                )}
+                <textarea value={noteText} onChange={e => setNoteText(e.target.value)} rows={2}
+                  placeholder="أضف ملاحظة حول الطالب..."
+                  className="w-full border border-amber-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-300 resize-none" />
+                <button onClick={handleSaveNote} disabled={noteSaving}
+                  className="px-4 py-1.5 bg-amber-500 text-white rounded-xl font-bold text-xs hover:bg-amber-600 disabled:opacity-60 transition flex items-center gap-1">
+                  {noteSaving ? <Loader2 size={12} className="animate-spin" /> : null}
+                  حفظ الملاحظة
+                </button>
+              </div>
 
               <div className="grid sm:grid-cols-2 gap-5">
                 {/* Status change */}
@@ -462,7 +509,6 @@ function AdminStudentsPage() {
                   <div className="flex flex-wrap gap-2">
                     {([
                       ['review',    'قيد المراجعة', 'bg-purple/10 text-purple hover:bg-purple hover:text-white'],
-                      ['interview', 'مقابلة',        'bg-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white'],
                       ['absent',    'غياب',          'bg-orange-100 text-orange-700 hover:bg-orange-500 hover:text-white'],
                       ['waiting',   'انتظار',        'bg-amber-100 text-amber-700 hover:bg-amber-500 hover:text-white'],
                     ] as [string,string,string][]).map(([st, l, cls]) => (
@@ -494,7 +540,19 @@ function AdminStudentsPage() {
                         تأكيد القرار ({pendingStatus === 'accepted' ? 'مقبول' : 'مرفوض'})
                       </button>
                     )}
-                    <p className="text-[10px] text-neutral-400">النتيجة مخفية عن الطالب حتى الإشعار</p>
+                    {(selected.status === 'accepted' || selected.status === 'rejected') && !selected.result_notified && (
+                      <button onClick={() => handleNotifyOne(selected.id)} disabled={saving}
+                        className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white py-2.5 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-60 transition">
+                        {saving ? null : <Bell size={14} />}
+                        إشعار الطالب بالنتيجة
+                      </button>
+                    )}
+                    {selected.result_notified && (
+                      <p className="text-[10px] text-emerald-600 font-bold">✓ تم إشعار الطالب بالنتيجة</p>
+                    )}
+                    {!selected.result_notified && selected.status !== 'accepted' && selected.status !== 'rejected' && (
+                      <p className="text-[10px] text-neutral-400">النتيجة مخفية عن الطالب حتى الإشعار</p>
+                    )}
                   </div>
                 </div>
 
@@ -518,7 +576,7 @@ function AdminStudentsPage() {
                   <div className="border-t border-neutral-100 pt-3">
                     <p className="text-xs font-black text-neutral-500 mb-2">إعادة تعيين كلمة المرور</p>
                     <div className="flex gap-2">
-                      <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)}
+                      <input type="password" autoComplete="new-password" value={newPwd} onChange={e => setNewPwd(e.target.value)}
                         placeholder="كلمة مرور جديدة (6+)"
                         className="flex-1 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
                       <button onClick={handleResetPassword} disabled={pwdSaving || newPwd.length < 6}
@@ -540,7 +598,7 @@ function AdminStudentsPage() {
           <div className="bg-white rounded-[24px] w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-black text-neutral-900">تعديل بيانات الطالب</h2>
-              <button onClick={() => { setEditOpen(false); setSelected(null); }}>
+              <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setEditOpen(false); setSelected(null); }}>
                 <XCircle size={20} className="text-neutral-400" />
               </button>
             </div>
@@ -633,7 +691,7 @@ function AdminStudentsPage() {
                 {saving ? <Loader2 size={15} className="animate-spin" /> : null}
                 حفظ التعديلات
               </button>
-              <button onClick={() => { setEditOpen(false); setSelected(null); }}
+              <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setEditOpen(false); setSelected(null); }}
                 className="px-6 py-3 rounded-xl font-bold text-sm text-neutral-500 hover:bg-neutral-100 transition">
                 إلغاء
               </button>

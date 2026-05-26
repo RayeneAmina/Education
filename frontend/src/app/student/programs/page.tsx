@@ -142,6 +142,12 @@ export default function StudentProgramsPage() {
                       <p className="font-black font-mono text-sm text-neutral-900">{en.candidate_code}</p>
                     </div>
                   )}
+                  {en.status === 'rejected' && en.rejection_reason && (
+                    <div className="mt-3 pt-3 border-t border-neutral-100">
+                      <p className="text-xs text-red-500 font-black mb-1">سبب عدم القبول</p>
+                      <p className="text-sm text-red-700 font-medium">{en.rejection_reason}</p>
+                    </div>
+                  )}
                   {en.interview_date && (
                     <div className="mt-2 flex items-center gap-2 text-indigo-700">
                       <Calendar size={13} />

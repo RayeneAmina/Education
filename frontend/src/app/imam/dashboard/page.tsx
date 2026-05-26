@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Users, UserCheck, Clock, BookOpen, Calendar, ChevronLeft, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import { ImamSidebar } from "@/components/ImamSidebar";
+import { MasoulSidebar } from "@/components/MasoulSidebar";
 import { PageShell, StatCard } from "@/components/PageShell";
 import { apiClient } from "@/lib/api";
 import {
@@ -98,7 +98,7 @@ export default function ImamDashboard() {
   }));
 
   return (
-    <PageShell sidebar={<ImamSidebar />} title="لوحة الإمام">
+    <PageShell sidebar={<MasoulSidebar />} title="لوحة الإمام">
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-black text-neutral-900">مرحباً، {info.full_name || 'الإمام'} 👋</h1>

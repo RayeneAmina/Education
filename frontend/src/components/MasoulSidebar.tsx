@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Users, LogOut, X } from "lucide-react";
+import { LayoutDashboard, Users, LogOut, X, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
 
 const nav = [
-  { href: "/masoul/dashboard", label: "نظرة عامة",  icon: LayoutDashboard },
-  { href: "/masoul/students",  label: "الطلاب",      icon: Users           },
+  { href: "/masoul/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
+  { href: "/masoul/programs",  label: "البرامج",    icon: BookOpen        },
+  { href: "/masoul/students",  label: "الطلاب",     icon: Users           },
 ];
 
 export function MasoulSidebar({ onClose }: { onClose?: () => void }) {
@@ -25,9 +26,9 @@ export function MasoulSidebar({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <aside className="w-72 bg-white border-l border-neutral-200 p-8 flex flex-col h-full overflow-y-auto" dir="rtl">
+    <aside className="w-72 bg-white border-l border-neutral-200 p-5 flex flex-col h-full overflow-y-auto" dir="rtl">
       {/* Logo + close */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2">
           <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">م</div>
           <span className="font-bold text-xl text-emerald-700">لوحة المسؤول</span>
@@ -41,7 +42,7 @@ export function MasoulSidebar({ onClose }: { onClose?: () => void }) {
 
       {/* User info */}
       {info.full_name && (
-        <div className="bg-emerald-50 rounded-2xl p-3 mb-6 flex items-center gap-3">
+        <div className="bg-emerald-50 rounded-2xl p-3 mb-4 flex items-center gap-3">
           <div className="w-9 h-9 bg-emerald-600 rounded-xl flex items-center justify-center text-white font-black text-sm flex-shrink-0">
             {info.full_name[0]}
           </div>

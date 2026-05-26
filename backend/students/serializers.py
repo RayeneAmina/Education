@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Student, Program, UserProfile, StudentEnrollment
+from .models import Student, Program, UserProfile, StudentEnrollment, CarouselSlide, SiteSettings
 
 
 class ProgramSerializer(serializers.ModelSerializer):
@@ -295,3 +295,32 @@ class StudentSelfSerializer(serializers.ModelSerializer):
     class Meta:
         model = Student
         exclude = ['password', 'document']
+
+
+class CarouselSlideSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CarouselSlide
+        fields = ['id', 'image', 'image_url', 'alt_text', 'order', 'is_active']
+
+    def get_image_url(self, obj):
+        request = self.context.get('request')
+        if obj.image and request:
+            return request.build_absolute_uri(obj.image.url)
+        return ''
+
+
+class SiteSettingsSerializer(serializers.ModelSerializer):
+    video_file_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SiteSettings
+        fields = ['video_url', 'video_file', 'video_file_url', 'video_title', 'video_subtitle']
+
+    def get_video_file_url(self, obj):
+        request = self.context.get('request')
+        if obj.video_file and request:
+            return request.build_absolute_uri(obj.video_file.url)
+        return ''
+

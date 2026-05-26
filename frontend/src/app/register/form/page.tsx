@@ -81,6 +81,13 @@ export default function GuidedRegistrationPage() {
   const [programId, setProgramId] = useState<number | null>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const selectedProgram = programs.find(p => p.id === programId);
+  const interviewMin = selectedProgram?.interview_start
+    ? selectedProgram.interview_start.slice(0, 10)
+    : INTERVIEW_MIN_DATE;
+  const interviewMax = selectedProgram?.interview_end
+    ? selectedProgram.interview_end.slice(0, 10)
+    : INTERVIEW_MAX_DATE;
   const [interviewDatePart, setInterviewDatePart] = useState('');
   const [interviewHour, setInterviewHour] = useState<number | ''>('');
   const interviewDate = interviewDatePart && interviewHour !== '' ? buildInterviewValue(interviewDatePart, interviewHour as number) : '';
@@ -126,7 +133,7 @@ export default function GuidedRegistrationPage() {
   // Validate interview slot live
   React.useEffect(() => {
     if (interviewDatePart && interviewHour !== '') {
-      const err = validateInterviewTime(interviewDate);
+      const err = validateInterviewTime(interviewDate, interviewMin, interviewMax);
       if (err) {
         setInterviewTimeError(err);
         setSlotConfirmed(false);
@@ -187,7 +194,7 @@ export default function GuidedRegistrationPage() {
       setInterviewTimeError("يرجى تحديد تاريخ وساعة المقابلة");
       interviewValid = false;
     } else {
-      const err = validateInterviewTime(interviewDate);
+      const err = validateInterviewTime(interviewDate, interviewMin, interviewMax);
       if (err) {
         setInterviewTimeError(err);
         interviewValid = false;
@@ -201,6 +208,17 @@ export default function GuidedRegistrationPage() {
       setTimeout(() => sectionRefs.step2.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
     } else {
       setShakeCount(c => c + 1);
+      // Build a clear error summary for the toast
+      const errorMessages: string[] = [];
+      const stepErrors = { full_name: errors.full_name, birth_date: errors.birth_date, birth_place: errors.birth_place, gender: errors.gender, social_status: errors.social_status, current_address: errors.current_address, phone: errors.phone, email: errors.email };
+      Object.entries(stepErrors).forEach(([, err]) => { if (err?.message) errorMessages.push(err.message); });
+      if (!pwdValid) errorMessages.push("كلمة المرور غير صالحة");
+      if (!interviewValid) errorMessages.push("موعد المقابلة غير مكتمل");
+      if (errorMessages.length > 0) {
+        toast.error(errorMessages[0]);
+      } else {
+        toast.error("يرجى تصحيح الأخطاء الموضحة باللون الأحمر.");
+      }
       setTimeout(() => {
         const firstErrorEl = document.querySelector('[aria-invalid="true"], .text-red-500');
         if (firstErrorEl) {
@@ -233,7 +251,7 @@ export default function GuidedRegistrationPage() {
       setInterviewTimeError("يرجى تحديد موعد المقابلة المفضل.");
       interviewValid = false;
     } else {
-      const err = validateInterviewTime(interviewDate);
+      const err = validateInterviewTime(interviewDate, interviewMin, interviewMax);
       if (err) {
         setInterviewTimeError(err);
         interviewValid = false;
@@ -535,8 +553,8 @@ export default function GuidedRegistrationPage() {
                     type="date"
                     value={interviewDatePart}
                     onChange={e => setInterviewDatePart(e.target.value)}
-                    min={INTERVIEW_MIN_DATE}
-                    max={INTERVIEW_MAX_DATE}
+                    min={interviewMin}
+                    max={interviewMax}
                     className={`flex-1 border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition ${interviewTimeError ? 'border-red-400 focus:border-red-400' : slotConfirmed ? 'border-emerald-400 focus:border-emerald-500' : 'border-neutral-200 focus:border-purple'}`}
                     required
                   />
@@ -586,7 +604,7 @@ export default function GuidedRegistrationPage() {
                 </AnimatePresence>
 
                 <p className="text-xs text-neutral-400 mt-1 font-medium">
-                  فترة المقابلات: {INTERVIEW_MIN_DATE} — {INTERVIEW_MAX_DATE}
+                  فترة المقابلات: {interviewMin} — {interviewMax}
                 </p>
               </div>
             </div>

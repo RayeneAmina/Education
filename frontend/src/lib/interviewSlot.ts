@@ -6,14 +6,14 @@ export function buildInterviewValue(date: string, hour: number): string {
   return `${date}T${String(hour).padStart(2, '0')}:30`;
 }
 
-export function validateInterviewTime(value: string): string | null {
+export function validateInterviewTime(value: string, minDate = INTERVIEW_MIN_DATE, maxDate = INTERVIEW_MAX_DATE): string | null {
   if (!value) return null;
-  const [datePart, timePart] = value.split('T');
-  if (!timePart) return 'تاريخ غير صالح.';
+  const [datePart, timePart] = value.split("T");
+  if (!timePart) return "تاريخ غير صالح.";
 
   // Validate date range
-  if (datePart < INTERVIEW_MIN_DATE || datePart > INTERVIEW_MAX_DATE) {
-    return 'يرجى اختيار موعد ضمن فترة المقابلات المتاحة.';
+  if (datePart < minDate || datePart > maxDate) {
+    return "يرجى اختيار موعد ضمن فترة المقابلات المتاحة.";
   }
 
   // Validate hour

@@ -192,11 +192,7 @@ class EmailService:
     @classmethod
     def send_rejection_email(cls, to_email: str, full_name: str, program_name: str = '', rejection_reason: str = '') -> bool:
         subject = "نتيجة طلب التسجيل — برنامج اليوم الواحد"
-        reason_block = f"""
-              <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:20px;margin:20px 0;">
-                <p style="color:#991B1B;font-size:13px;font-weight:bold;margin:0 0 8px;">سبب الرفض:</p>
-                <p style="color:#7F1D1D;font-size:14px;margin:0;line-height:1.7;">{rejection_reason}</p>
-              </div>""" if rejection_reason else ""
+        reason_block = ""
         html_content = f"""
         <!DOCTYPE html>
         <html lang="ar" dir="rtl">

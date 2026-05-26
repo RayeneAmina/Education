@@ -34,7 +34,7 @@ def _validate_interview_date(interview_dt, program):
     else:
         start, end = program.registration_start, program.registration_end
         label = "فترة التسجيل"
-    if not (start <= interview_dt <= end):
+    if not (start.date() <= interview_dt.date() <= end.date()):
         return f'يجب أن يكون موعد المقابلة ضمن {label} ({start.strftime("%Y-%m-%d")} → {end.strftime("%Y-%m-%d")}).'
     return None
 

@@ -285,7 +285,8 @@ class EnrollmentSelfSerializer(serializers.ModelSerializer):
         if instance.status in ('accepted', 'rejected') and not instance.result_notified:
             data['status'] = 'review'
             data['status_display'] = 'قيد المراجعة'
-            data['rejection_reason'] = ''
+        # Never expose rejection reason to student
+        data['rejection_reason'] = ''
         return data
 
 

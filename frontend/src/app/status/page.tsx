@@ -185,7 +185,7 @@ export default function StatusPage() {
 
                     <div className="p-4 sm:p-6 bg-neutral-50 rounded-2xl sm:rounded-3xl border border-neutral-100 space-y-4">
                       <p className="text-xs sm:text-base text-neutral-600 font-medium leading-relaxed">
-                        يرجى الحضور قبل الموعد بـ 15 دقيقة مصحوباً ببطاقة التعريف الوطنية ووصل التسجيل المطبوع.
+                        يرجى الحضور قبل الموعد بـ 15 دقيقة.
                       </p>
                       {status_info.pdf_url && (
                         <button 

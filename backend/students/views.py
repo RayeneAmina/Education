@@ -216,13 +216,17 @@ class StudentViewSet(viewsets.ModelViewSet):
                 if err:
                     return Response({'error': err}, status=400)
 
-        # Block re-registration for existing accounts — must use student space
+        # Block re-registration for existing verified accounts or accounts with enrollments
         existing_student = Student.objects.filter(email=email).first()
         if existing_student:
-            return Response(
-                {'error': 'هذا البريد الإلكتروني مسجّل مسبقاً. يرجى تسجيل الدخول من فضاء الطالب لإدارة تسجيلاتك.', 'redirect_login': True},
-                status=400,
-            )
+            has_enrollments = StudentEnrollment.objects.filter(student=existing_student).exists()
+            if existing_student.email_verified or has_enrollments:
+                return Response(
+                    {'error': 'هذا البريد الإلكتروني مسجّل مسبقاً. يرجى تسجيل الدخول من فضاء الطالب لإدارة تسجيلاتك.', 'redirect_login': True},
+                    status=400,
+                )
+            # Ghost record (unverified, no enrollments) — delete and allow re-registration
+            existing_student.delete()
 
         student = Student(email=email)
         for field, value in data.items():
@@ -291,8 +295,9 @@ class StudentViewSet(viewsets.ModelViewSet):
         email = request.data.get('email')
         if not email:
             return Response({'error': 'البريد الإلكتروني مطلوب.'}, status=400)
-        exists = Student.objects.filter(email=email).exists()
-        return Response({'available': not exists, 'message': 'البريد الإلكتروني مسجّل مسبقاً.' if exists else ''})
+        student = Student.objects.filter(email=email).first()
+        taken = student is not None and (student.email_verified or StudentEnrollment.objects.filter(student=student).exists())
+        return Response({'available': not taken, 'message': 'البريد الإلكتروني مسجّل مسبقاً.' if taken else ''})
 
     @action(detail=False, methods=['post'], url_path='check-status')
     def check_status(self, request):

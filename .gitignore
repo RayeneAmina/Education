@@ -25,4 +25,8 @@ redis_data/
 .idea/
 
 # OS
-.DS_Storebackend/celerybeat-schedule
+.DS_Store
+
+# Celery
+celerybeat-schedule
+celerybeat-schedule.db

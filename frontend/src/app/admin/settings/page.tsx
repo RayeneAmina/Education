@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Save, Send, Eye, EyeOff, CheckCircle, XCircle, Loader2,
-  Plus, Trash2, Shield, Mail,
+  Save, Send, Eye, EyeOff, Loader2,
+  Plus, Trash2, Shield, Mail, Pencil,
 } from "lucide-react";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { PageShell, Toast } from "@/components/PageShell";
@@ -21,10 +21,10 @@ export default function SettingsPage() {
   const [testing, setTesting]     = useState(false);
 
   // Admin users
-  const [admins, setAdmins]       = useState<any[]>([]);
-  const [adminForm, setAdminForm] = useState({ ...EMPTY_ADMIN });
-  const [adminPwd, setAdminPwd]   = useState(false);
-  const [adminModal, setAdminModal] = useState(false);
+  const [admins, setAdmins]         = useState<any[]>([]);
+  const [adminForm, setAdminForm]   = useState({ ...EMPTY_ADMIN });
+  const [adminPwd, setAdminPwd]     = useState(false);
+  const [adminModal, setAdminModal] = useState<null | 'new' | any>(null);
   const [adminSaving, setAdminSaving] = useState(false);
 
   const [toast, setToast] = useState<any>(null);
@@ -63,12 +63,29 @@ export default function SettingsPage() {
     finally { setTesting(false); }
   };
 
-  const handleCreateAdmin = async () => {
+  const openNew = () => { setAdminForm({ ...EMPTY_ADMIN }); setAdminPwd(false); setAdminModal('new'); };
+  const openEdit = (a: any) => {
+    setAdminForm({ username: a.username, first_name: a.first_name || '', last_name: a.last_name || '', email: a.email || '', password: '' });
+    setAdminPwd(false);
+    setAdminModal(a);
+  };
+
+  const handleSaveAdmin = async () => {
     setAdminSaving(true);
     try {
-      await apiClient.post("/api/users/admins/", adminForm, auth());
-      showToast("success", "تم إنشاء حساب المدير.");
-      setAdminModal(false); setAdminForm({ ...EMPTY_ADMIN }); loadAdmins();
+      if (adminModal === 'new') {
+        if (!adminForm.username || adminForm.password.length < 6) {
+          showToast("error", "اسم المستخدم وكلمة المرور (6 أحرف+) مطلوبان."); setAdminSaving(false); return;
+        }
+        await apiClient.post("/api/users/admins/", adminForm, auth());
+        showToast("success", "تم إنشاء حساب المدير.");
+      } else {
+        const payload: any = { first_name: adminForm.first_name, last_name: adminForm.last_name, email: adminForm.email };
+        if (adminForm.password) payload.password = adminForm.password;
+        await apiClient.patch(`/api/users/admins/${adminModal.id}/`, payload, auth());
+        showToast("success", "تم تحديث الحساب.");
+      }
+      setAdminModal(null); loadAdmins();
     } catch (e: any) { showToast("error", e?.response?.data?.error || "فشلت العملية."); }
     finally { setAdminSaving(false); }
   };
@@ -187,7 +204,7 @@ export default function SettingsPage() {
         <div>
           <div className="flex items-center justify-between mb-5">
             <p className="text-sm text-neutral-500">حسابات المديرين تملك صلاحيات كاملة على النظام</p>
-            <button onClick={() => { setAdminForm({ ...EMPTY_ADMIN }); setAdminModal(true); }}
+            <button onClick={openNew}
               className="flex items-center gap-2 bg-purple text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple/90 transition">
               <Plus size={16} />مدير جديد
             </button>
@@ -203,10 +220,16 @@ export default function SettingsPage() {
                   <p className="text-xs text-neutral-500 truncate">{a.email || a.username}</p>
                   <p className="text-xs text-purple font-bold">مدير النظام</p>
                 </div>
-                <button onClick={() => handleDeleteAdmin(a.id)}
-                  className="p-2 text-neutral-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition flex-shrink-0">
-                  <Trash2 size={15} />
-                </button>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button onClick={() => openEdit(a)}
+                    className="p-2 text-neutral-400 hover:text-purple hover:bg-purple/10 rounded-lg transition">
+                    <Pencil size={15} />
+                  </button>
+                  <button onClick={() => handleDeleteAdmin(a.id)}
+                    className="p-2 text-neutral-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             ))}
             {admins.length === 0 && (
@@ -216,11 +239,13 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* ── New admin modal ── */}
-      {adminModal && (
+      {/* ── Admin modal (new / edit) ── */}
+      {adminModal !== null && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" dir="rtl">
           <div className="bg-white rounded-[24px] w-full max-w-md p-6 space-y-4">
-            <h2 className="text-lg font-black text-neutral-900">مدير جديد</h2>
+            <h2 className="text-lg font-black text-neutral-900">
+              {adminModal === 'new' ? 'مدير جديد' : 'تعديل المدير'}
+            </h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-black text-neutral-500 mb-1">الاسم الأول</label>
@@ -233,18 +258,20 @@ export default function SettingsPage() {
                   className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
               </div>
             </div>
-            {[
-              { label: 'اسم المستخدم', key: 'username', type: 'text' },
-              { label: 'البريد الإلكتروني', key: 'email', type: 'email' },
-            ].map(({ label, key, type }) => (
-              <div key={key}>
-                <label className="block text-xs font-black text-neutral-500 mb-1">{label}</label>
-                <input type={type} value={(adminForm as any)[key]} onChange={af(key)}
-                  className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
-              </div>
-            ))}
             <div>
-              <label className="block text-xs font-black text-neutral-500 mb-1">كلمة المرور (6 أحرف+)</label>
+              <label className="block text-xs font-black text-neutral-500 mb-1">اسم المستخدم</label>
+              <input value={adminForm.username} onChange={af('username')} disabled={adminModal !== 'new'}
+                className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30 disabled:bg-neutral-50 disabled:text-neutral-400" />
+            </div>
+            <div>
+              <label className="block text-xs font-black text-neutral-500 mb-1">البريد الإلكتروني</label>
+              <input type="email" value={adminForm.email} onChange={af('email')}
+                className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" />
+            </div>
+            <div>
+              <label className="block text-xs font-black text-neutral-500 mb-1">
+                {adminModal === 'new' ? 'كلمة المرور (6 أحرف+)' : 'كلمة المرور الجديدة (اتركها فارغة للإبقاء)'}
+              </label>
               <div className="relative">
                 <input type={adminPwd ? 'text' : 'password'} value={adminForm.password} onChange={af('password')}
                   className="w-full border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30 pl-9" />
@@ -254,15 +281,17 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-700 font-bold">
-              تحذير: حسابات المديرين تملك صلاحيات كاملة. شارك بيانات الدخول بحذر.
-            </div>
+            {adminModal === 'new' && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-700 font-bold">
+                تحذير: حسابات المديرين تملك صلاحيات كاملة. شارك بيانات الدخول بحذر.
+              </div>
+            )}
             <div className="flex gap-3 pt-1">
-              <button onClick={handleCreateAdmin} disabled={adminSaving || !adminForm.username || adminForm.password.length < 6}
+              <button onClick={handleSaveAdmin} disabled={adminSaving}
                 className="flex-1 bg-purple text-white py-3 rounded-xl font-bold text-sm disabled:opacity-60 hover:bg-purple/90 transition">
-                {adminSaving ? 'جارٍ الإنشاء...' : 'إنشاء الحساب'}
+                {adminSaving ? 'جارٍ الحفظ...' : 'حفظ'}
               </button>
-              <button onClick={() => setAdminModal(false)}
+              <button onClick={() => setAdminModal(null)}
                 className="flex-1 bg-neutral-100 text-neutral-700 py-3 rounded-xl font-bold text-sm hover:bg-neutral-200 transition">
                 إلغاء
               </button>

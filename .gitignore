@@ -25,4 +25,4 @@ redis_data/
 .idea/
 
 # OS
-.DS_Store
+.DS_Storebackend/celerybeat-schedule

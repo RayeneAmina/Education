@@ -183,7 +183,7 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
 
 INTERVIEW_MIN_DATE = '2026-05-19'
 INTERVIEW_MAX_DATE = '2026-07-23'
-VALID_INTERVIEW_HOURS = [8, 9, 10, 11]
+VALID_INTERVIEW_HOURS = [8, 9, 10, 11, 13]
 
 class StudentRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
@@ -225,7 +225,7 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
             )
         if value.hour not in VALID_INTERVIEW_HOURS:
             raise serializers.ValidationError(
-                "يجب اختيار ساعة صحيحة (08:30 — 12:30)."
+                "يجب اختيار ساعة صحيحة (08:30 — 12:30 أو 13:30 — 14:30)."
             )
         return value
 

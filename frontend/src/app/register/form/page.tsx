@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -94,6 +94,8 @@ export default function GuidedRegistrationPage() {
   const [interviewTimeError, setInterviewTimeError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [slotConfirmed, setSlotConfirmed] = useState(false);
+  const [slotCounts, setSlotCounts] = useState<Record<number, number>>({});
+  const [slotMax, setSlotMax] = useState<number>(1);
 
   const router = useRouter();
   const toast = useToast();
@@ -145,6 +147,23 @@ export default function GuidedRegistrationPage() {
       setSlotConfirmed(false);
     }
   }, [interviewDatePart, interviewHour, interviewDate]);
+
+  // Fetch slot availability when date or program changes
+  useEffect(() => {
+    if (!interviewDatePart || !programId) { setSlotCounts({}); return; }
+    apiClient.get(`/api/programs/${programId}/slot-availability/?date=${interviewDatePart}`)
+      .then(r => {
+        const counts = r.data.counts ?? {};
+        const max = r.data.max ?? 1;
+        setSlotCounts(counts);
+        setSlotMax(max);
+        // Clear selected hour if it's now full
+        if (interviewHour !== '' && (counts[interviewHour as number] ?? 0) >= max) {
+          setInterviewHour('');
+        }
+      })
+      .catch(() => setSlotCounts({}));
+  }, [interviewDatePart, programId]);
 
   const needsProfessionDetail = ['موظف','موظفة','متقاعد','متقاعدة','عامل حر','عاملة حرة'].includes(selectedProfStatus ?? '');
 
@@ -565,7 +584,7 @@ export default function GuidedRegistrationPage() {
                     required
                   >
                     <option value="">-- الساعة --</option>
-                    {VALID_HOURS.map(h => (
+                    {VALID_HOURS.filter(h => (slotCounts[h] ?? 0) < slotMax).map(h => (
                       <option key={h} value={h}>{slotLabel(h)}</option>
                     ))}
                   </select>

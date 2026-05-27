@@ -22,10 +22,11 @@ def _validate_interview_date(interview_dt, program):
     """Return error string or None. Uses interview_start/end if set, else registration window."""
     from datetime import time as dt_time
 
-    # Time-of-day window: 08:30 – 12:30
+    # Valid slot start times: 08:30, 09:30, 10:30, 11:30, 13:30
+    valid_slot_times = [dt_time(h, 30) for h in (8, 9, 10, 11, 13)]
     naive_time = interview_dt.replace(tzinfo=None).time()
-    if not (dt_time(8, 30) <= naive_time <= dt_time(12, 30)):
-        return 'يجب أن يكون موعد المقابلة بين 08:30 و 12:30.'
+    if naive_time not in valid_slot_times:
+        return 'يجب اختيار ساعة صحيحة (08:30 — 12:30 أو 13:30 — 14:30).'
 
     # Date range (interview window or registration window)
     if program.interview_start and program.interview_end:
@@ -54,13 +55,15 @@ class ProgramViewSet(viewsets.ModelViewSet):
     serializer_class = ProgramSerializer
 
     def get_queryset(self):
+        if self.action == 'slot_availability':
+            return Program.objects.all()
         user = self.request.user
         if _get_role(user) == 'admin':
             return Program.objects.all()
         return user.managed_programs.all()
 
     def get_permissions(self):
-        if self.action == 'open':
+        if self.action in ('open', 'slot_availability'):
             return [permissions.AllowAny()]
         if self.action in ['create', 'destroy', 'update', 'partial_update', 'assign_imam']:
             return [IsAdminRole()]
@@ -92,6 +95,32 @@ class ProgramViewSet(viewsets.ModelViewSet):
         now = timezone.now()
         programs = Program.objects.filter(is_active=True, registration_start__lte=now, registration_end__gte=now)
         return Response(ProgramSerializer(programs, many=True).data)
+
+    @action(detail=True, methods=['get'], url_path='slot-availability', permission_classes=[permissions.AllowAny])
+    def slot_availability(self, request, pk=None):
+        """Return booked slot counts for a given date so the frontend can hide full slots."""
+        program = self.get_object()
+        date_str = request.query_params.get('date')
+        if not date_str:
+            return Response({'error': 'date مطلوب.'}, status=400)
+        try:
+            from datetime import date as dt_date
+            check_date = dt_date.fromisoformat(date_str)
+        except ValueError:
+            return Response({'error': 'صيغة التاريخ غير صحيحة.'}, status=400)
+
+        from students.models import StudentEnrollment as SE
+        counts = {}
+        for h in (8, 9, 10, 11, 13):
+            cnt = SE.objects.filter(
+                program=program,
+                interview_date__year=check_date.year,
+                interview_date__month=check_date.month,
+                interview_date__day=check_date.day,
+                interview_date__hour=h,
+            ).count()
+            counts[h] = cnt
+        return Response({'max': program.max_interviews_per_day, 'counts': counts})
 
 
 # ── Users (imams / admins) ────────────────────────────────────────────────────
@@ -215,6 +244,19 @@ class StudentViewSet(viewsets.ModelViewSet):
                 err = _validate_interview_date(interview_dt, program)
                 if err:
                     return Response({'error': err}, status=400)
+                from students.models import StudentEnrollment as SE
+                slot_count = SE.objects.filter(
+                    program=program,
+                    interview_date__year=interview_dt.year,
+                    interview_date__month=interview_dt.month,
+                    interview_date__day=interview_dt.day,
+                    interview_date__hour=interview_dt.hour,
+                ).count()
+                if slot_count >= program.max_interviews_per_day:
+                    return Response(
+                        {'error': f'هذه الساعة ممتلئة ({program.max_interviews_per_day} مقابلة/ساعة). يرجى اختيار ساعة أخرى.'},
+                        status=400,
+                    )
 
         # Block re-registration for existing verified accounts or accounts with enrollments
         existing_student = Student.objects.filter(email=email).first()
@@ -343,13 +385,16 @@ class StudentViewSet(viewsets.ModelViewSet):
             return Response({'error': 'صيغة التاريخ غير صحيحة.'}, status=400)
 
         prog = enrollment.program
-        count = prog.interviews_in_hour(interview_dt)
-        same_slot = (
-            enrollment.interview_date is not None and
-            enrollment.interview_date.replace(tzinfo=None).hour == interview_dt.replace(tzinfo=None).hour and
-            enrollment.interview_date.replace(tzinfo=None).date() == interview_dt.replace(tzinfo=None).date()
-        )
-        if not same_slot and count >= prog.max_interviews_per_day:
+        # Count OTHER enrollments in the same hour slot (exclude current enrollment)
+        from students.models import StudentEnrollment as SE
+        count = SE.objects.filter(
+            program=prog,
+            interview_date__year=interview_dt.year,
+            interview_date__month=interview_dt.month,
+            interview_date__day=interview_dt.day,
+            interview_date__hour=interview_dt.hour,
+        ).exclude(pk=enrollment.pk).count()
+        if count >= prog.max_interviews_per_day:
             return Response(
                 {'error': f'هذه الساعة ممتلئة (الحد الأقصى {prog.max_interviews_per_day} مقابلة/ساعة). يرجى اختيار ساعة أخرى.'},
                 status=400,
@@ -618,7 +663,14 @@ class StudentMeView(APIView):
         err = _validate_interview_date(interview_dt, prog)
         if err:
             return Response({'error': err}, status=400)
-        count = prog.interviews_in_hour(interview_dt)
+        from students.models import StudentEnrollment as SE
+        count = SE.objects.filter(
+            program=prog,
+            interview_date__year=interview_dt.year,
+            interview_date__month=interview_dt.month,
+            interview_date__day=interview_dt.day,
+            interview_date__hour=interview_dt.hour,
+        ).exclude(pk=enrollment.pk).count()
         if count >= prog.max_interviews_per_day:
             return Response(
                 {'error': f'هذه الساعة ممتلئة ({prog.max_interviews_per_day} مقابلة/ساعة). يرجى اختيار ساعة أخرى.'},
@@ -667,6 +719,20 @@ class StudentMeView(APIView):
             err = _validate_interview_date(interview_dt, program)
             if err:
                 return Response({'error': err}, status=400)
+            # Check slot capacity
+            from students.models import StudentEnrollment as SE
+            slot_count = SE.objects.filter(
+                program=program,
+                interview_date__year=interview_dt.year,
+                interview_date__month=interview_dt.month,
+                interview_date__day=interview_dt.day,
+                interview_date__hour=interview_dt.hour,
+            ).count()
+            if slot_count >= program.max_interviews_per_day:
+                return Response(
+                    {'error': f'هذه الساعة ممتلئة ({program.max_interviews_per_day} مقابلة/ساعة). يرجى اختيار ساعة أخرى.'},
+                    status=400,
+                )
 
         # Check capacity
         registered = program.registered_count()

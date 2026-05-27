@@ -15,7 +15,7 @@ class Program(models.Model):
     interview_end = models.DateTimeField(null=True, blank=True, verbose_name="نهاية فترة المقابلات")
     max_registrations = models.IntegerField(default=100, verbose_name="الحد الأقصى للتسجيلات")
     max_waiting_list = models.IntegerField(default=50, verbose_name="الحد الأقصى لقائمة الانتظار")
-    max_interviews_per_day = models.IntegerField(default=10, verbose_name="الحد الأقصى للمقابلات في الساعة")
+    max_interviews_per_day = models.IntegerField(default=10, verbose_name="الحد الأقصى للمقابلات في الساعة الواحدة")
     imams = models.ManyToManyField(User, blank=True, related_name='managed_programs', verbose_name="الأئمة المسؤولون")
     is_active = models.BooleanField(default=True, verbose_name="نشط")
     created_at = models.DateTimeField(auto_now_add=True)

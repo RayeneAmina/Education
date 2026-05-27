@@ -653,7 +653,7 @@ export default function ProgramsPage() {
               <div><label className="block text-sm font-bold text-neutral-600 mb-1.5">نهاية فترة المقابلات</label><input type="datetime-local" value={form.interview_end} onChange={e => setForm({ ...form, interview_end: e.target.value })} className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" /></div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              {[['الحد الأقصى', 'max_registrations'], ['قائمة الانتظار', 'max_waiting_list'], ['مقابلات/يوم', 'max_interviews_per_day']].map(([l, k]) => (
+              {[['الحد الأقصى', 'max_registrations'], ['قائمة الانتظار', 'max_waiting_list'], ['مقابلات/ساعة', 'max_interviews_per_day']].map(([l, k]) => (
                 <div key={k}><label className="block text-sm font-bold text-neutral-600 mb-1.5">{l}</label><input type="number" value={(form as any)[k]} onChange={e => setForm({ ...form, [k]: +e.target.value })} className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30" /></div>
               ))}
             </div>

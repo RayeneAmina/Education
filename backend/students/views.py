@@ -503,13 +503,56 @@ class StudentViewSet(viewsets.ModelViewSet):
         enrollment.student.save()
         return Response({'message': 'تم تغيير كلمة المرور.'})
 
+    @action(detail=False, methods=['post'], url_path='resend-verification')
+    def resend_verification(self, request):
+        ids = request.data.get('ids', [])
+        if not ids:
+            return Response({'error': 'يرجى تحديد طلاب.'}, status=400)
+
+        enrollments = StudentEnrollment.objects.filter(
+            id__in=ids, student__email_verified=False
+        ).select_related('student')
+
+        sent = 0
+        for enrollment in enrollments:
+            student = enrollment.student
+            payload = {
+                'email': student.email,
+                'student_id': str(student.id),
+                'exp': datetime.now(tz=dt_timezone.utc) + timedelta(hours=24),
+                'iat': datetime.now(tz=dt_timezone.utc),
+            }
+            token = jwt.encode(payload, settings.SECRET_KEY, algorithm='HS256')
+            verification_link = f"{FRONTEND_BASE_URL}/verify-email?token={token}"
+            send_verification_email.delay(str(student.id), verification_link)
+            sent += 1
+
+        return Response({'sent': sent})
+
     @action(detail=False, methods=['get'])
     def stats(self, request):
         user = request.user
         if _get_role(user) == 'admin':
             qs = StudentEnrollment.objects
+            programs_qs = Program.objects.all()
         else:
-            qs = StudentEnrollment.objects.filter(program__in=user.managed_programs.all())
+            programs_qs = user.managed_programs.all()
+            qs = StudentEnrollment.objects.filter(program__in=programs_qs)
+
+        SUBSCRIBED_STATUSES = ('pending', 'verified', 'review', 'interview', 'accepted', 'absent')
+
+        programs_data = []
+        for p in programs_qs:
+            subscribed = StudentEnrollment.objects.filter(program=p, status__in=SUBSCRIBED_STATUSES).count()
+            remaining = max(0, p.max_registrations - subscribed)
+            fill_pct = round((subscribed / p.max_registrations) * 100) if p.max_registrations else 0
+            programs_data.append({
+                'name': p.name,
+                'max': p.max_registrations,
+                'subscribed': subscribed,
+                'remaining': remaining,
+                'fill_pct': fill_pct,
+            })
 
         return Response({
             'total': qs.count(),
@@ -517,7 +560,7 @@ class StudentViewSet(viewsets.ModelViewSet):
             'accepted': qs.filter(status='accepted').count(),
             'pending': qs.filter(status='review').count(),
             'waiting': qs.filter(status='waiting').count(),
-            'limit': 100,
+            'programs': programs_data,
         })
 
 

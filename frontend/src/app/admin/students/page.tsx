@@ -3,13 +3,20 @@ import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Search, Calendar, XCircle, Loader2, Pencil, Trash2,
-  BookOpen, Mail, CheckSquare, Square, Bell,
+  BookOpen, Mail, CheckSquare, Square, Bell, MailWarning, SendHorizonal,
 } from "lucide-react";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { PageShell, Toast } from "@/components/PageShell";
 import { apiClient } from "@/lib/api";
 
 function toInputDT(iso: string) { return iso ? iso.slice(0, 16) : ''; }
+
+const GROUP_OPTIONS = [
+  { value: '',       label: 'بدون تجميع'        },
+  { value: 'status', label: 'حسب الحالة'         },
+  { value: 'program',label: 'حسب البرنامج'       },
+  { value: 'name',   label: 'حسب الاسم (مكررات)' },
+];
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   pending: { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
@@ -61,6 +68,8 @@ function AdminStudentsPage() {
   const [programFilter, setProgramFilter] = useState<string>(searchParams.get('program') || '');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [genderFilter, setGenderFilter] = useState('');
+  const [groupBy, setGroupBy] = useState('');
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set());
   const [bulkStatus, setBulkStatus] = useState('');
   const [bulkLoading, setBulkLoading] = useState(false);
@@ -99,14 +108,46 @@ function AdminStudentsPage() {
   const filtered = allStudents.filter(s => {
     if (programFilter && String(s.program) !== String(programFilter)) return false;
     if (statusFilter && s.status !== statusFilter) return false;
+    if (genderFilter && s.gender !== genderFilter) return false;
     if (search && !s.full_name.includes(search) && !s.email.includes(search) && !(s.candidate_code || '').includes(search)) return false;
     return true;
   });
+
+  const grouped: { key: string; label: string; isDuplicate: boolean; items: any[] }[] = (() => {
+    if (!groupBy) return [{ key: 'all', label: '', isDuplicate: false, items: filtered }];
+    if (groupBy === 'status') {
+      return Object.entries(STATUS_LABELS)
+        .map(([k, v]) => ({ key: k, label: v.label, isDuplicate: false, items: filtered.filter(s => s.status === k) }))
+        .filter(g => g.items.length > 0);
+    }
+    if (groupBy === 'program') {
+      const byProg: Record<string, any[]> = {};
+      filtered.forEach(s => {
+        const key = s.program_name || 'بدون برنامج';
+        if (!byProg[key]) byProg[key] = [];
+        byProg[key].push(s);
+      });
+      return Object.entries(byProg).map(([k, v]) => ({ key: k, label: k, isDuplicate: false, items: v }));
+    }
+    if (groupBy === 'name') {
+      const byName: Record<string, any[]> = {};
+      filtered.forEach(s => {
+        const key = s.full_name || 'بدون اسم';
+        if (!byName[key]) byName[key] = [];
+        byName[key].push(s);
+      });
+      return Object.entries(byName)
+        .sort(([, a], [, b]) => b.length - a.length || a[0].full_name.localeCompare(b[0].full_name, 'ar'))
+        .map(([k, v]) => ({ key: k, label: k, isDuplicate: v.length > 1, items: v }));
+    }
+    return [{ key: 'all', label: '', isDuplicate: false, items: filtered }];
+  })();
 
   const selectedProgram = programs.find(p => String(p.id) === String(programFilter));
   const allChecked = filtered.length > 0 && filtered.every(s => checkedIds.has(s.id));
   const someChecked = checkedIds.size > 0;
   const notifiableChecked = filtered.filter(s => checkedIds.has(s.id) && (s.status === 'accepted' || s.status === 'rejected') && !s.result_notified).length;
+  const unverifiedChecked = filtered.filter(s => checkedIds.has(s.id) && !s.email_verified).length;
 
   const toggleCheck = (id: string) => {
     setCheckedIds(prev => {
@@ -139,6 +180,17 @@ function AdminStudentsPage() {
     try {
       const res = await apiClient.post('/api/students/bulk-notify/', { ids: [...checkedIds] }, auth());
       showToast('success', `تم إشعار ${res.data.notified} طالب بالنتيجة.`);
+    } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشل الإرسال.'); }
+    finally { setBulkLoading(false); }
+  };
+
+  const handleResendVerification = async () => {
+    const ids = filtered.filter(s => checkedIds.has(s.id) && !s.email_verified).map(s => s.id);
+    if (ids.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const res = await apiClient.post('/api/students/resend-verification/', { ids }, auth());
+      showToast('success', `تم إرسال بريد التفعيل لـ ${res.data.sent} طالب.`);
     } catch (e: any) { showToast('error', e?.response?.data?.error || 'فشل الإرسال.'); }
     finally { setBulkLoading(false); }
   };
@@ -315,6 +367,16 @@ function AdminStudentsPage() {
           <option value="">كل الحالات</option>
           {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
+        <select value={genderFilter} onChange={e => setGenderFilter(e.target.value)}
+          className="border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30">
+          <option value="">كل الجنسين</option>
+          <option value="ذكر">ذكر</option>
+          <option value="أنثى">أنثى</option>
+        </select>
+        <select value={groupBy} onChange={e => setGroupBy(e.target.value)}
+          className="border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30">
+          {GROUP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
       </div>
 
       {/* Bulk action bar */}
@@ -339,6 +401,13 @@ function AdminStudentsPage() {
                 إشعار بالنتائج ({notifiableChecked})
               </button>
             )}
+            {unverifiedChecked > 0 && (
+              <button onClick={handleResendVerification} disabled={bulkLoading}
+                className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 text-white rounded-xl font-bold text-sm disabled:opacity-60 transition hover:bg-amber-600">
+                {bulkLoading ? <Loader2 size={14} className="animate-spin" /> : <SendHorizonal size={14} />}
+                إرسال بريد التفعيل ({unverifiedChecked})
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -360,14 +429,38 @@ function AdminStudentsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {filtered.map(s => (
+              {grouped.map(group => (<>
+                {groupBy && group.label && (
+                  <tr key={`hdr-${group.key}`}>
+                    <td colSpan={8} className="px-4 py-2 bg-neutral-50 border-b border-neutral-200">
+                      <span className={`text-xs font-black px-3 py-1 rounded-full inline-flex items-center gap-1 ${
+                        groupBy === 'status' ? (STATUS_LABELS[group.key]?.color || 'bg-neutral-100 text-neutral-500') :
+                        group.isDuplicate ? 'bg-red-100 text-red-700' :
+                        'bg-neutral-100 text-neutral-600'
+                      }`}>
+                        {group.label} ({group.items.length})
+                        {group.isDuplicate && <span>⚠ مكرر</span>}
+                      </span>
+                    </td>
+                  </tr>
+                )}
+                {group.items.map(s => (
                 <tr key={s.id} className={`hover:bg-neutral-50 transition-colors ${checkedIds.has(s.id) ? 'bg-purple/5' : ''}`}>
                   <td className="px-3 py-3">
                     <button onClick={() => toggleCheck(s.id)} className="text-neutral-400 hover:text-purple transition">
                       {checkedIds.has(s.id) ? <CheckSquare size={16} className="text-purple" /> : <Square size={16} />}
                     </button>
                   </td>
-                  <td className="px-4 py-3 font-bold text-neutral-900">{s.full_name}</td>
+                  <td className="px-4 py-3 font-bold text-neutral-900">
+                    <div className="flex items-center gap-1.5">
+                      {s.full_name}
+                      {!s.email_verified && (
+                        <span title="البريد غير مفعّل" className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-100 text-amber-600 rounded-full text-[10px] font-bold flex-shrink-0">
+                          <MailWarning size={10} />غ.مفعّل
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-neutral-500 text-xs">{s.email}</td>
                   <td className="px-4 py-3 text-neutral-500 text-xs">{s.program_name || '—'}</td>
                   <td className="px-4 py-3">
@@ -395,6 +488,7 @@ function AdminStudentsPage() {
                   </td>
                 </tr>
               ))}
+              </>))}
             </tbody>
           </table>
           {filtered.length === 0 && <div className="text-center py-12 text-neutral-400 font-bold">لا توجد نتائج</div>}

@@ -96,6 +96,9 @@ export default function GuidedRegistrationPage() {
   const [slotConfirmed, setSlotConfirmed] = useState(false);
   const [slotCounts, setSlotCounts] = useState<Record<number, number>>({});
   const [slotMax, setSlotMax] = useState<number>(1);
+  const dayFull = Boolean(interviewDatePart) &&
+    Object.keys(slotCounts).length > 0 &&
+    VALID_HOURS.every(h => (slotCounts[h] ?? 0) >= slotMax);
 
   const router = useRouter();
   const toast = useToast();
@@ -577,17 +580,19 @@ export default function GuidedRegistrationPage() {
                     className={`flex-1 border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition ${interviewTimeError ? 'border-red-400 focus:border-red-400' : slotConfirmed ? 'border-emerald-400 focus:border-emerald-500' : 'border-neutral-200 focus:border-purple'}`}
                     required
                   />
-                  <select
-                    value={interviewHour}
-                    onChange={e => setInterviewHour(e.target.value === '' ? '' : Number(e.target.value))}
-                    className={`border-2 rounded-2xl px-3 py-3 text-sm font-medium focus:outline-none transition bg-white ${interviewTimeError ? 'border-red-400' : slotConfirmed ? 'border-emerald-400' : 'border-neutral-200 focus:border-purple'}`}
-                    required
-                  >
-                    <option value="">-- الساعة --</option>
-                    {VALID_HOURS.filter(h => (slotCounts[h] ?? 0) < slotMax).map(h => (
-                      <option key={h} value={h}>{slotLabel(h)}</option>
-                    ))}
-                  </select>
+                  {!dayFull && (
+                    <select
+                      value={interviewHour}
+                      onChange={e => setInterviewHour(e.target.value === '' ? '' : Number(e.target.value))}
+                      className={`border-2 rounded-2xl px-3 py-3 text-sm font-medium focus:outline-none transition bg-white ${interviewTimeError ? 'border-red-400' : slotConfirmed ? 'border-emerald-400' : 'border-neutral-200 focus:border-purple'}`}
+                      required
+                    >
+                      <option value="">-- الساعة --</option>
+                      {VALID_HOURS.filter(h => (slotCounts[h] ?? 0) < slotMax).map(h => (
+                        <option key={h} value={h}>{slotLabel(h)}</option>
+                      ))}
+                    </select>
+                  )}
                 </motion.div>
 
                 {/* Valid slot confirmation – animated fade+slide */}
@@ -619,6 +624,23 @@ export default function GuidedRegistrationPage() {
                     >
                       {interviewTimeError}
                     </motion.p>
+                  )}
+                </AnimatePresence>
+
+                {/* Day full message */}
+                <AnimatePresence>
+                  {dayFull && (
+                    <motion.div
+                      key="day-full"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="flex items-center gap-2 mt-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-bold"
+                    >
+                      <AlertTriangle size={16} />
+                      هذا اليوم ممتلئ بالكامل، يرجى اختيار يوم آخر.
+                    </motion.div>
                   )}
                 </AnimatePresence>
 

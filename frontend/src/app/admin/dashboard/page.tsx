@@ -28,9 +28,9 @@ export default function AdminDashboard() {
           <h1 className="text-2xl sm:text-3xl font-black text-neutral-900">مرحباً بالإدارة</h1>
           <p className="text-neutral-500 font-medium text-sm mt-1">إحصائيات التسجيلات الحالية</p>
         </div>
-        {stats.accepted >= stats.limit && (
+        {(stats.programs ?? []).some((p: any) => p.remaining === 0) && (
           <div className="bg-amber-100 text-amber-700 px-5 py-3 rounded-2xl border border-amber-200 flex items-center gap-2 font-bold text-sm">
-            <AlertTriangle size={16} />تم الوصول للحد الأقصى للمقبولين
+            <AlertTriangle size={16} />برنامج واحد أو أكثر وصل للحد الأقصى
           </div>
         )}
       </div>
@@ -44,18 +44,33 @@ export default function AdminDashboard() {
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="bg-white p-6 sm:p-8 rounded-[28px] shadow-sm border border-neutral-200">
-          <h3 className="text-lg font-black text-neutral-900 mb-6">إحصائيات سريعة</h3>
-          <div className="space-y-3">
-            {[
-              { label: 'المقاعد المتبقية',  value: Math.max(0, stats.limit - stats.accepted), color: 'text-emerald-600' },
-              { label: 'نسبة الامتلاء',     value: `${Math.round((stats.accepted / stats.limit) * 100)}%`, color: 'text-blue-600' },
-              { label: 'البريد غير مفعّل', value: stats.total - stats.verified, color: 'text-neutral-500' },
-            ].map(({ label, value, color }) => (
-              <div key={label} className="flex items-center justify-between py-3 border-b border-neutral-50 last:border-0">
-                <span className="text-sm font-bold text-neutral-600">{label}</span>
-                <span className={`text-lg font-black ${color}`}>{value}</span>
+          <h3 className="text-lg font-black text-neutral-900 mb-4">إحصائيات سريعة</h3>
+
+          {/* Per-program remaining seats */}
+          <div className="space-y-3 mb-4">
+            {(stats.programs ?? []).map((p: any) => (
+              <div key={p.name}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-neutral-500 truncate max-w-[60%]">{p.name}</span>
+                  <span className="text-xs font-black text-neutral-700">{p.remaining} متبقٍ / {p.max}</span>
+                </div>
+                <div className="w-full bg-neutral-100 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all ${p.fill_pct >= 90 ? 'bg-red-500' : p.fill_pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                    style={{ width: `${p.fill_pct}%` }}
+                  />
+                </div>
+                <p className="text-xs text-neutral-400 mt-0.5 text-left">{p.fill_pct}% امتلاء</p>
               </div>
             ))}
+          </div>
+
+          {/* Global quick row */}
+          <div className="border-t border-neutral-100 pt-3">
+            <div className="flex items-center justify-between py-2">
+              <span className="text-sm font-bold text-neutral-600">البريد غير مفعّل</span>
+              <span className="text-lg font-black text-neutral-500">{stats.total - stats.verified}</span>
+            </div>
           </div>
         </div>
 

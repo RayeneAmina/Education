@@ -26,10 +26,11 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
 };
 
 const GROUP_OPTIONS = [
-  { value: '',          label: 'بدون تجميع'    },
-  { value: 'status',   label: 'حسب الحالة'     },
-  { value: 'program',  label: 'حسب البرنامج'   },
-  { value: 'day',      label: 'حسب يوم المقابلة' },
+  { value: '',          label: 'بدون تجميع'        },
+  { value: 'status',   label: 'حسب الحالة'         },
+  { value: 'program',  label: 'حسب البرنامج'       },
+  { value: 'day',      label: 'حسب يوم المقابلة'   },
+  { value: 'name',     label: 'حسب الاسم (مكررات)' },
 ];
 
 // ─── Excel Export — calls server-side API route ───────────────────────────────
@@ -103,6 +104,7 @@ function MasoulStudentsPage() {
   const [programFilter, setProgramFilter]   = useState<string>(searchParams.get('program') || '');
   const [search, setSearch]                 = useState('');
   const [statusFilter, setStatusFilter]     = useState('');
+  const [genderFilter, setGenderFilter]     = useState('');
   const [interviewDayFilter, setInterviewDayFilter] = useState('');
   const [groupBy, setGroupBy]               = useState('');
   const [viewMode, setViewMode]             = useState<'table' | 'card'>('table');
@@ -146,6 +148,7 @@ function MasoulStudentsPage() {
   const filtered = allStudents.filter(s => {
     if (programFilter && String(s.program) !== String(programFilter)) return false;
     if (statusFilter && s.status !== statusFilter) return false;
+    if (genderFilter && s.gender !== genderFilter) return false;
     if (interviewDayFilter && toDateStr(s.interview_date) !== interviewDayFilter) return false;
     if (search && !s.full_name.includes(search) && !s.email.includes(search) && !(s.candidate_code || '').includes(search)) return false;
     return true;
@@ -191,6 +194,17 @@ function MasoulStudentsPage() {
           label: k === 'بدون موعد' ? 'بدون موعد' : new Date(k).toLocaleDateString('ar', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
           items: v,
         }));
+    }
+    if (groupBy === 'name') {
+      const byName: Record<string, any[]> = {};
+      filtered.forEach(s => {
+        const key = s.full_name || 'بدون اسم';
+        if (!byName[key]) byName[key] = [];
+        byName[key].push(s);
+      });
+      return Object.entries(byName)
+        .sort(([, a], [, b]) => b.length - a.length || a[0].full_name.localeCompare(b[0].full_name, 'ar'))
+        .map(([k, v]) => ({ key: k, label: k, items: v }));
     }
     return [{ key: 'all', label: '', items: filtered }];
   })();
@@ -294,7 +308,7 @@ function MasoulStudentsPage() {
     finally { setExporting(false); }
   };
 
-  const activeFiltersCount = [statusFilter, interviewDayFilter, search].filter(Boolean).length;
+  const activeFiltersCount = [statusFilter, genderFilter, interviewDayFilter, search].filter(Boolean).length;
 
   return (
     <PageShell sidebar={<MasoulSidebar />} title="الطلاب">
@@ -394,6 +408,14 @@ function MasoulStudentsPage() {
               {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
 
+            {/* Gender filter */}
+            <select value={genderFilter} onChange={e => setGenderFilter(e.target.value)}
+              className="flex-1 min-w-[120px] border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white">
+              <option value="">كل الجنسين</option>
+              <option value="ذكر">ذكر</option>
+              <option value="أنثى">أنثى</option>
+            </select>
+
             {/* Interview day filter */}
             <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
               <Calendar size={14} className="text-neutral-400 flex-shrink-0" />
@@ -421,7 +443,7 @@ function MasoulStudentsPage() {
 
             {/* Clear all filters */}
             {activeFiltersCount > 0 && (
-              <button onClick={() => { setStatusFilter(''); setInterviewDayFilter(''); setSearch(''); }}
+              <button onClick={() => { setStatusFilter(''); setGenderFilter(''); setInterviewDayFilter(''); setSearch(''); }}
                 className="px-3 py-2 text-sm font-bold text-red-500 hover:bg-red-50 rounded-xl transition">
                 مسح الكل
               </button>
@@ -477,10 +499,12 @@ function MasoulStudentsPage() {
               <span className={`text-xs font-black px-3 py-1 rounded-full ${
                 groupBy === 'status'  ? (STATUS_LABELS[group.key]?.color || 'bg-neutral-100 text-neutral-500') :
                 groupBy === 'day'    ? 'bg-indigo-100 text-indigo-700' :
+                groupBy === 'name' && group.items.length > 1 ? 'bg-red-100 text-red-700' :
                 'bg-neutral-100 text-neutral-600'
               }`}>
                 {groupBy === 'day' && group.key !== 'بدون موعد' && <Calendar size={11} className="inline ml-1" />}
                 {group.label} ({group.items.length})
+                {groupBy === 'name' && group.items.length > 1 && <span className="mr-1">⚠ مكرر</span>}
               </span>
             </div>
           )}

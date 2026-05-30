@@ -6,7 +6,7 @@ node_modules/
 __pycache__/
 *.pyc
 venv/
-.env
+.env*
 
 # Django
 media/

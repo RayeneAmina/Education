@@ -165,6 +165,8 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://localhost').split(',')
 CSRF_TRUSTED_ORIGINS = os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost:3000').split(',')
 
+FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'https://elyawmelwahed.hsntech.org')
+
 # Celery Configuration Options
 CELERY_BROKER_URL = os.getenv('REDIS_URL', 'redis://redis:6379/1')
 CELERY_RESULT_BACKEND = os.getenv('REDIS_URL', 'redis://redis:6379/1')

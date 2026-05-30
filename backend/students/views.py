@@ -9,9 +9,9 @@ from .models import Student, Program, UserProfile, SMTPConfig, StudentEnrollment
 from .serializers import (
     StudentRegistrationSerializer, EnrollmentPublicSerializer,
     StudentEnrollmentSerializer, ProgramSerializer, ImamUserSerializer,
-    StudentSelfSerializer, EnrollmentSelfSerializer,
+    ExaminerUserSerializer, StudentSelfSerializer, EnrollmentSelfSerializer,
 )
-from .permissions import IsAdminRole, IsImamRole, IsAdminOrImam, IsStudentAuthenticated
+from .permissions import IsAdminRole, IsImamRole, IsAdminOrImam, IsExaminerRole, IsAdminOrExaminer, IsStudentAuthenticated
 from .tasks import send_verification_email, generate_student_pdf
 from datetime import datetime, timedelta, timezone as dt_timezone
 import jwt
@@ -985,6 +985,79 @@ class SiteSettingsView(APIView):
         return Response({'message': 'تم حذف الفيديو.'})
 
 
+class ExaminerUserViewSet(viewsets.ModelViewSet):
+    serializer_class = ExaminerUserSerializer
+    permission_classes = [IsAdminRole]
+
+    def get_queryset(self):
+        return User.objects.filter(profile__role='examiner').select_related('profile')
+
+
+class ExaminerStudentView(APIView):
+    """Examiner portal: list students pending exam, record exam results."""
+    permission_classes = [IsExaminerRole]
+
+    def get(self, request):
+        # Examiners see all enrollments with status 'interview'
+        enrollments = StudentEnrollment.objects.filter(
+            status='interview'
+        ).select_related('student', 'program').order_by('interview_date')
+        data = []
+        for e in enrollments:
+            data.append({
+                'id': e.id,
+                'full_name': e.student.full_name,
+                'candidate_code': e.candidate_code,
+                'program_name': e.program.name,
+                'interview_date': e.interview_date,
+                'quran_hizbs': e.student.quran_hizbs,
+                'exam_score': e.exam_score,
+                'exam_passed': e.exam_passed,
+                'exam_notes': e.exam_notes,
+                'exam_date': e.exam_date,
+                'exam_examiner_name': (
+                    e.exam_examiner.get_full_name() or e.exam_examiner.username
+                ) if e.exam_examiner else None,
+            })
+        return Response(data)
+
+    def patch(self, request, pk=None):
+        try:
+            enrollment = StudentEnrollment.objects.select_related('student').get(pk=pk)
+        except StudentEnrollment.DoesNotExist:
+            return Response({'error': 'التسجيل غير موجود.'}, status=404)
+
+        score = request.data.get('exam_score')
+        passed = request.data.get('exam_passed')
+        notes = request.data.get('exam_notes', '')
+
+        if score is None or passed is None:
+            return Response({'error': 'exam_score و exam_passed مطلوبان.'}, status=400)
+
+        try:
+            score = int(score)
+            if not (0 <= score <= 20):
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response({'error': 'النتيجة يجب أن تكون رقماً بين 0 و 20.'}, status=400)
+
+        enrollment.exam_score = score
+        enrollment.exam_passed = bool(passed)
+        enrollment.exam_notes = notes
+        enrollment.exam_examiner = request.user
+        enrollment.exam_date = timezone.now()
+        enrollment.save(update_fields=['exam_score', 'exam_passed', 'exam_notes', 'exam_examiner', 'exam_date'])
+
+        return Response({
+            'id': enrollment.id,
+            'exam_score': enrollment.exam_score,
+            'exam_passed': enrollment.exam_passed,
+            'exam_notes': enrollment.exam_notes,
+            'exam_date': enrollment.exam_date,
+            'exam_examiner_name': request.user.get_full_name() or request.user.username,
+        })
+
+
 class AllUsersView(APIView):
     permission_classes = [IsAdminRole]
 
@@ -1005,11 +1078,11 @@ class AllUsersView(APIView):
                 'is_active': u.is_active,
             })
 
-        # Imams / Masoul (non-superuser staff with profile)
+        # Imams / Masoul / Examiners (non-superuser staff with profile)
         for u in User.objects.filter(is_superuser=False).select_related('profile').order_by('username'):
             try:
                 role = u.profile.role
-                role_label = {'imam': 'إمام / مسؤول', 'admin': 'مدير'}.get(role, role)
+                role_label = {'imam': 'إمام / مسؤول', 'admin': 'مدير', 'examiner': 'فاحص'}.get(role, role)
             except Exception:
                 continue
             result.append({

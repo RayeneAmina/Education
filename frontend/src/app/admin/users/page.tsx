@@ -13,8 +13,11 @@ const F = ({ label, children }: { label: string; children: React.ReactNode }) =>
 );
 const I = (props: any) => <input {...props} className="w-full border border-neutral-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30 focus:border-purple transition" />;
 
+type Tab = 'imam' | 'examiner';
+
 export default function UsersPage() {
   const router = useRouter();
+  const [tab, setTab] = useState<Tab>('imam');
   const [users, setUsers] = useState<any[]>([]);
   const [modal, setModal] = useState<null | 'new' | any>(null);
   const [form, setForm] = useState({ ...EMPTY });
@@ -24,13 +27,14 @@ export default function UsersPage() {
 
   const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("admin_token")}` } });
   const showToast = (type: "success" | "error", msg: string) => { setToast({ type, message: msg }); setTimeout(() => setToast(null), 4000); };
+  const endpoint = tab === 'imam' ? '/api/users/imams/' : '/api/users/examiners/';
 
   useEffect(() => {
     if (!localStorage.getItem("admin_token")) { router.push("/admin/login"); return; }
     load();
-  }, []);
+  }, [tab]);
 
-  const load = () => apiClient.get("/api/users/imams/", auth()).then(r => setUsers(r.data)).catch(() => router.push("/admin/login"));
+  const load = () => apiClient.get(endpoint, auth()).then(r => setUsers(r.data)).catch(() => router.push("/admin/login"));
 
   const openNew = () => { setForm({ ...EMPTY }); setModal('new'); };
   const openEdit = (u: any) => { setForm({ username: u.username, first_name: u.first_name, last_name: u.last_name, email: u.email, phone: u.phone || '', password: '', is_active: u.is_active }); setModal(u); };
@@ -40,38 +44,70 @@ export default function UsersPage() {
     const payload: any = { ...form };
     if (!payload.password) delete payload.password;
     try {
-      if (modal === 'new') { await apiClient.post("/api/users/imams/", payload, auth()); showToast("success", "تم إنشاء مسؤول."); }
-      else { await apiClient.patch(`/api/users/imams/${modal.id}/`, payload, auth()); showToast("success", "تم التحديث."); }
+      if (modal === 'new') { await apiClient.post(endpoint, payload, auth()); showToast("success", tab === 'imam' ? "تم إنشاء مسؤول." : "تم إنشاء فاحص."); }
+      else { await apiClient.patch(`${endpoint}${modal.id}/`, payload, auth()); showToast("success", "تم التحديث."); }
       setModal(null); load();
     } catch (e: any) { showToast("error", e?.response?.data?.email?.[0] || e?.response?.data?.username?.[0] || "فشلت العملية."); }
     finally { setSaving(false); }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("حذف هذا المسؤول؟")) return;
-    try { await apiClient.delete(`/api/users/imams/${id}/`, auth()); showToast("success", "تم الحذف."); load(); }
+    if (!confirm(tab === 'imam' ? "حذف هذا المسؤول؟" : "حذف هذا الفاحص؟")) return;
+    try { await apiClient.delete(`${endpoint}${id}/`, auth()); showToast("success", "تم الحذف."); load(); }
     catch { showToast("error", "فشل الحذف."); }
   };
 
-
+  const tabColor = tab === 'imam' ? 'purple' : 'violet-600';
+  const tabLabel = tab === 'imam' ? 'مسؤول' : 'فاحص';
 
   return (
-    <PageShell sidebar={<AdminSidebar />} title="المسؤولون">
+    <PageShell sidebar={<AdminSidebar />} title="المستخدمون">
       <Toast toast={toast} />
-      <div className="flex items-center justify-between mb-8">
-        <div><h1 className="text-2xl font-black text-neutral-900">إدارة المسؤولين</h1><p className="text-neutral-500 text-sm">إنشاء وإدارة حسابات المسؤولين</p></div>
-        <button onClick={openNew} className="flex items-center gap-2 bg-purple text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple/90 transition"><Plus size={16} />مسؤول جديد</button>
+
+      {/* Tab switcher */}
+      <div className="flex items-center gap-2 mb-6 bg-neutral-100 p-1 rounded-2xl w-fit">
+        <button
+          onClick={() => setTab('imam')}
+          className={`px-5 py-2 rounded-xl text-sm font-black transition ${tab === 'imam' ? 'bg-white text-purple shadow-sm' : 'text-neutral-500 hover:text-neutral-700'}`}
+        >
+          المسؤولون (مسول)
+        </button>
+        <button
+          onClick={() => setTab('examiner')}
+          className={`px-5 py-2 rounded-xl text-sm font-black transition ${tab === 'examiner' ? 'bg-white text-violet-600 shadow-sm' : 'text-neutral-500 hover:text-neutral-700'}`}
+        >
+          الفاحصون
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-black text-neutral-900">
+            {tab === 'imam' ? 'إدارة المسؤولين' : 'إدارة الفاحصين'}
+          </h1>
+          <p className="text-neutral-500 text-sm">
+            {tab === 'imam' ? 'إنشاء وإدارة حسابات المسؤولين' : 'إنشاء وإدارة حسابات الفاحصين القرآنيين'}
+          </p>
+        </div>
+        <button
+          onClick={openNew}
+          className={`flex items-center gap-2 ${tab === 'imam' ? 'bg-purple hover:bg-purple/90' : 'bg-violet-600 hover:bg-violet-700'} text-white px-5 py-2.5 rounded-xl font-bold text-sm transition`}
+        >
+          <Plus size={16} />{tabLabel} جديد
+        </button>
       </div>
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {users.map(u => (
           <div key={u.id} className="bg-white rounded-[20px] border border-neutral-200 p-5 flex items-center gap-4">
-            <div className="w-12 h-12 bg-purple/10 rounded-full flex items-center justify-center flex-shrink-0">
-              <span className="text-purple font-black text-lg">{(u.first_name?.[0] || u.username[0]).toUpperCase()}</span>
+            <div className={`w-12 h-12 ${tab === 'imam' ? 'bg-purple/10' : 'bg-violet-100'} rounded-full flex items-center justify-center flex-shrink-0`}>
+              <span className={`${tab === 'imam' ? 'text-purple' : 'text-violet-600'} font-black text-lg`}>
+                {(u.first_name?.[0] || u.username[0]).toUpperCase()}
+              </span>
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-black text-neutral-900 truncate">{u.first_name} {u.last_name}</p>
-              <p className="text-xs text-neutral-500 truncate">{u.email}</p>
+              <p className="text-xs text-neutral-500 truncate">{u.email || u.username}</p>
               <span className={`text-xs font-bold ${u.is_active ? 'text-emerald-600' : 'text-red-500'}`}>{u.is_active ? 'نشط' : 'معطّل'}</span>
             </div>
             <div className="flex gap-1">
@@ -80,13 +116,19 @@ export default function UsersPage() {
             </div>
           </div>
         ))}
-        {users.length === 0 && <div className="col-span-3 text-center py-16 text-neutral-400 font-bold">لا يوجد مسؤولين. أنشئ أول حساب!</div>}
+        {users.length === 0 && (
+          <div className="col-span-3 text-center py-16 text-neutral-400 font-bold">
+            {tab === 'imam' ? 'لا يوجد مسؤولين.' : 'لا يوجد فاحصون. أنشئ أول حساب فاحص!'}
+          </div>
+        )}
       </div>
 
       {modal !== null && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" dir="rtl">
           <div className="bg-white rounded-[24px] w-full max-w-md p-6 space-y-4">
-            <h2 className="text-lg font-black text-neutral-900">{modal === 'new' ? 'مسؤول جديد' : 'تعديل المسؤول'}</h2>
+            <h2 className="text-lg font-black text-neutral-900">
+              {modal === 'new' ? `${tabLabel} جديد` : `تعديل ${tabLabel}`}
+            </h2>
             <div className="grid grid-cols-2 gap-3">
               <F label="الاسم الأول"><I value={form.first_name} onChange={(e:any)=>setForm({...form,first_name:e.target.value})} /></F>
               <F label="اللقب"><I value={form.last_name} onChange={(e:any)=>setForm({...form,last_name:e.target.value})} /></F>

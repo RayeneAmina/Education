@@ -118,6 +118,7 @@ STUDENT_FIELDS = [
 class StudentEnrollmentSerializer(serializers.ModelSerializer):
     # Enrollment fields
     status_display = serializers.SerializerMethodField()
+    exam_examiner_name = serializers.SerializerMethodField()
     program_name = serializers.CharField(source='program.name', read_only=True)
     program_registration_start = serializers.DateTimeField(source='program.registration_start', read_only=True)
     program_registration_end = serializers.DateTimeField(source='program.registration_end', read_only=True)
@@ -159,12 +160,20 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
             'program', 'program_name', 'program_registration_start', 'program_registration_end',
             'program_interview_start', 'program_interview_end',
             'status', 'status_display', 'interview_date', 'candidate_code', 'score', 'notes',
-            'rejection_reason', 'result_notified', 'created_at', 'updated_at',
+            'rejection_reason', 'result_notified',
+            'exam_score', 'exam_passed', 'exam_notes', 'exam_date',
+            'exam_examiner_name',
+            'created_at', 'updated_at',
         ]
         read_only_fields = ['program', 'candidate_code', 'student_id', 'student_created_at']
 
     def get_status_display(self, obj):
         return obj.get_status_display()
+
+    def get_exam_examiner_name(self, obj):
+        if obj.exam_examiner:
+            return obj.exam_examiner.get_full_name() or obj.exam_examiner.username
+        return None
 
     def update(self, instance, validated_data):
         student_data = validated_data.pop('student', {})
@@ -176,6 +185,39 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
             for attr, value in student_data.items():
                 setattr(student, attr, value)
             student.save()
+        return instance
+
+
+class ExaminerUserSerializer(serializers.ModelSerializer):
+    phone = serializers.CharField(source='profile.phone', required=False, allow_blank=True)
+    password = serializers.CharField(write_only=True, required=False)
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'first_name', 'last_name', 'email', 'phone', 'password', 'is_active']
+
+    def create(self, validated_data):
+        profile_data = validated_data.pop('profile', {})
+        password = validated_data.pop('password', None)
+        user = User(**validated_data)
+        if password:
+            user.set_password(password)
+        user.save()
+        UserProfile.objects.create(user=user, role='examiner', phone=profile_data.get('phone', ''))
+        return user
+
+    def update(self, instance, validated_data):
+        profile_data = validated_data.pop('profile', {})
+        password = validated_data.pop('password', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        profile, _ = UserProfile.objects.get_or_create(user=instance, defaults={'role': 'examiner'})
+        if 'phone' in profile_data:
+            profile.phone = profile_data['phone']
+            profile.save()
         return instance
 
 

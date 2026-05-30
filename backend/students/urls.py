@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
     StudentViewSet, ProgramViewSet, ImamUserViewSet, AdminUserViewSet,
+    ExaminerUserViewSet, ExaminerStudentView,
     StudentLoginView, StudentMeView, StudentProgramsView,
     StudentForgotPasswordView, StudentResetPasswordView,
     SMTPSettingsView, SMTPTestView,
@@ -14,6 +15,7 @@ router.register(r'students', StudentViewSet, basename='student')
 router.register(r'programs', ProgramViewSet, basename='program')
 router.register(r'users/imams', ImamUserViewSet, basename='imam-user')
 router.register(r'users/admins', AdminUserViewSet, basename='admin-user')
+router.register(r'users/examiners', ExaminerUserViewSet, basename='examiner-user')
 router.register(r'carousel', CarouselSlideViewSet, basename='carousel')
 
 urlpatterns = [
@@ -27,6 +29,8 @@ urlpatterns = [
     path('settings/smtp/test/', SMTPTestView.as_view(), name='smtp-test'),
     path('settings/site/', SiteSettingsView.as_view(), name='site-settings'),
     path('settings/site/video/', SiteSettingsView.as_view(), name='site-settings-video'),
+    path('examiner/students/', ExaminerStudentView.as_view(), name='examiner-students'),
+    path('examiner/students/<int:pk>/exam/', ExaminerStudentView.as_view(), name='examiner-record-exam'),
     path('users/all/', AllUsersView.as_view(), name='all-users'),
     path('users/all/<str:user_type>/<str:pk>/', UserDetailView.as_view(), name='user-detail'),
 ]

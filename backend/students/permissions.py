@@ -27,6 +27,16 @@ class IsAdminOrImam(permissions.BasePermission):
         return request.user.is_authenticated and _get_role(request.user) in ('admin', 'imam')
 
 
+class IsExaminerRole(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and _get_role(request.user) == 'examiner'
+
+
+class IsAdminOrExaminer(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and _get_role(request.user) in ('admin', 'examiner')
+
+
 class IsStudentAuthenticated(permissions.BasePermission):
     """For student-panel endpoints: expects Authorization: Student <jwt>"""
     def has_permission(self, request, view):

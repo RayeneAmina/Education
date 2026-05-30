@@ -673,6 +673,25 @@ function MasoulStudentsPage() {
                 </div>
               )}
 
+              {/* Quran exam result */}
+              {selected.exam_score != null && (
+                <div className={`border rounded-2xl px-4 py-3 ${selected.exam_passed ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
+                  <p className={`text-xs font-black mb-2 ${selected.exam_passed ? 'text-emerald-700' : 'text-red-600'}`}>
+                    نتيجة الاختبار القرآني
+                  </p>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className={`text-lg font-black ${selected.exam_passed ? 'text-emerald-700' : 'text-red-600'}`}>
+                      {selected.exam_score}/20 — {selected.exam_passed ? 'ناجح ✓' : 'راسب ✗'}
+                    </span>
+                  </div>
+                  {selected.exam_notes && <p className="text-xs text-neutral-600 mt-1">{selected.exam_notes}</p>}
+                  <p className="text-xs text-neutral-400 mt-1">
+                    الفاحص: {selected.exam_examiner_name || '—'}
+                    {selected.exam_date && ` · ${new Date(selected.exam_date).toLocaleDateString('ar')}`}
+                  </p>
+                </div>
+              )}
+
               {/* Notes / rejection reason */}
               {selected.notes && (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">

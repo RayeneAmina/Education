@@ -54,7 +54,7 @@ class Program(models.Model):
 
 
 class UserProfile(models.Model):
-    ROLE_CHOICES = [('admin', 'مدير'), ('imam', 'إمام')]
+    ROLE_CHOICES = [('admin', 'مدير'), ('imam', 'إمام'), ('examiner', 'فاحص')]
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='imam')
     phone = models.CharField(max_length=20, blank=True)
@@ -130,6 +130,15 @@ class StudentEnrollment(models.Model):
     notes = models.TextField(blank=True, verbose_name="ملاحظات")
     rejection_reason = models.TextField(blank=True, verbose_name="سبب الرفض")
     result_notified = models.BooleanField(default=False, verbose_name="تم إشعار الطالب بالنتيجة")
+
+    # Quran exam fields
+    exam_score = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="نتيجة الاختبار القرآني (/20)")
+    exam_passed = models.BooleanField(null=True, blank=True, verbose_name="اجتاز الاختبار")
+    exam_notes = models.TextField(blank=True, verbose_name="ملاحظات الاختبار")
+    exam_examiner = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name='examined_enrollments', verbose_name="الفاحص")
+    exam_date = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ الاختبار")
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

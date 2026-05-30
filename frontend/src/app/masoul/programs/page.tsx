@@ -451,7 +451,7 @@ export default function MasoulProgramsPage() {
                     {[
                       ["verified",   "مفعّل",      "bg-blue-100 text-blue-700 hover:bg-blue-200"],
                       ["interview",  "مقابلة",     "bg-indigo-100 text-indigo-700 hover:bg-indigo-200"],
-                      ["review",     "مراجعة",     "bg-purple/10 text-purple hover:bg-purple/20"],
+                      ["review",     "معالجة",     "bg-purple/10 text-purple hover:bg-purple/20"],
                       ["waiting",    "انتظار",     "bg-amber-100 text-amber-700 hover:bg-amber-200"],
                     ].map(([s, l, cls]) => (
                       <button key={s} onClick={() => handleApprove(selected.id, s)} disabled={saving}

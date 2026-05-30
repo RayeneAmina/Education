@@ -352,7 +352,7 @@ function MasoulStudentsPage() {
           {[
             { v: selectedProgram.registered_count, l: 'مسجّل',  c: 'text-blue-600',    b: 'bg-blue-50'    },
             { v: selectedProgram.waiting_count,    l: 'انتظار', c: 'text-amber-600',   b: 'bg-amber-50'   },
-            { v: selectedProgram.review_count,     l: 'مراجعة', c: 'text-purple',      b: 'bg-purple/10'  },
+            { v: selectedProgram.review_count,     l: 'معالجة', c: 'text-purple',      b: 'bg-purple/10'  },
             { v: selectedProgram.interview_count,  l: 'مقابلة', c: 'text-indigo-600',  b: 'bg-indigo-50'  },
             { v: selectedProgram.accepted_count,   l: 'مقبول',  c: 'text-emerald-600', b: 'bg-emerald-50' },
             { v: selectedProgram.rejected_count,   l: 'مرفوض',  c: 'text-red-500',     b: 'bg-red-50'     },

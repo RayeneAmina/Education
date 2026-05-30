@@ -196,7 +196,7 @@ export default function ExaminerStudentsPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-sm text-neutral-900 truncate">{s.full_name}</p>
-                      <p className="text-xs text-neutral-400 mt-0.5">{s.candidate_code || s.program_name}</p>
+                      <p className="text-xs text-neutral-400 mt-0.5">{s.program_name}</p>
                     </div>
                   </div>
                   <div className="hidden sm:flex flex-col items-center gap-0.5">
@@ -238,7 +238,7 @@ export default function ExaminerStudentsPage() {
                 </div>
                 <div>
                   <p className="font-black text-neutral-900 text-sm">{selected.full_name}</p>
-                  <p className="text-neutral-400 text-xs">{selected.candidate_code || selected.program_name}</p>
+                  <p className="text-neutral-400 text-xs">{selected.program_name}</p>
                 </div>
               </div>
               <button onClick={() => setSelected(null)} className="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg transition">
@@ -255,7 +255,7 @@ export default function ExaminerStudentsPage() {
               ].map(item => (
                 <div key={item.label} className="px-3 py-3 text-center">
                   <item.icon size={13} className="text-neutral-400 mx-auto mb-1" />
-                  <p className="text-neutral-800 font-black text-xs truncate">{item.value}</p>
+                  <p className="text-neutral-800 font-black text-xs break-words line-clamp-2 leading-tight">{item.value}</p>
                   <p className="text-neutral-400 text-xs mt-0.5">{item.label}</p>
                 </div>
               ))}

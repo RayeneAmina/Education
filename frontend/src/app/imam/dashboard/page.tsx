@@ -15,7 +15,7 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   pending: { label: 'قيد التحقق', color: '#94a3b8' },
   verified: { label: 'مفعّل', color: '#3b82f6' },
   waiting: { label: 'انتظار', color: '#f59e0b' },
-  review: { label: 'مراجعة', color: '#8b5cf6' },
+  review: { label: 'معالجة', color: '#8b5cf6' },
   interview: { label: 'مقابلة', color: '#6366f1' },
   accepted: { label: 'مقبول', color: '#10b981' },
   rejected: { label: 'مرفوض', color: '#ef4444' },
@@ -79,7 +79,7 @@ export default function ImamDashboard() {
   const barData = programs.map(p => ({
     name: p.name,
     مسجّل: p.registered_count ?? 0,
-    مراجعة: p.review_count ?? 0,
+    معالجة: p.review_count ?? 0,
     مقبول: p.accepted_count ?? 0,
     مرفوض: p.rejected_count ?? 0,
   }));
@@ -130,7 +130,7 @@ export default function ImamDashboard() {
                 <Tooltip content={<CustomTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar dataKey="مسجّل" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="مراجعة" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="معالجة" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="مقبول" fill="#10b981" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="مرفوض" fill="#ef4444" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -230,7 +230,7 @@ export default function ImamDashboard() {
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
                 <StatBadge value={p.registered_count} label="مسجّل" bg="bg-blue-50" text="text-blue-600" />
                 <StatBadge value={p.waiting_count} label="انتظار" bg="bg-amber-50" text="text-amber-600" />
-                <StatBadge value={p.review_count} label="مراجعة" bg="bg-purple/10" text="text-purple" />
+                <StatBadge value={p.review_count} label="معالجة" bg="bg-purple/10" text="text-purple" />
                 <StatBadge value={p.interview_count} label="مقابلة" bg="bg-indigo-50" text="text-indigo-600" />
                 <StatBadge value={p.accepted_count} label="مقبول" bg="bg-emerald-50" text="text-emerald-600" />
                 <StatBadge value={p.rejected_count} label="مرفوض" bg="bg-red-50" text="text-red-500" />

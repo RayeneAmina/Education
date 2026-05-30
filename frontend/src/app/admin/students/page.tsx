@@ -22,7 +22,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   pending: { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
   verified: { label: 'مفعّل', color: 'bg-blue-100 text-blue-700' },
   waiting: { label: 'انتظار', color: 'bg-amber-100 text-amber-700' },
-  review: { label: 'مراجعة', color: 'bg-purple/10 text-purple' },
+  review: { label: 'معالجة', color: 'bg-purple/10 text-purple' },
   interview: { label: 'مقابلة', color: 'bg-indigo-100 text-indigo-700' },
   absent:    { label: 'غائب',   color: 'bg-orange-100 text-orange-700' },
   accepted: { label: 'مقبول', color: 'bg-emerald-100 text-emerald-700' },
@@ -341,7 +341,7 @@ function AdminStudentsPage() {
           {[
             { v: selectedProgram.registered_count, l: 'مسجّل', c: 'text-blue-600', b: 'bg-blue-50' },
             { v: selectedProgram.waiting_count, l: 'انتظار', c: 'text-amber-600', b: 'bg-amber-50' },
-            { v: selectedProgram.review_count, l: 'مراجعة', c: 'text-purple', b: 'bg-purple/10' },
+            { v: selectedProgram.review_count, l: 'معالجة', c: 'text-purple', b: 'bg-purple/10' },
             { v: selectedProgram.interview_count, l: 'مقابلة', c: 'text-indigo-600', b: 'bg-indigo-50' },
             { v: selectedProgram.accepted_count, l: 'مقبول', c: 'text-emerald-600', b: 'bg-emerald-50' },
             { v: selectedProgram.rejected_count, l: 'غير مقبول', c: 'text-red-500', b: 'bg-red-50' },

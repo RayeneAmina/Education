@@ -10,7 +10,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   pending:   { label: "قيد التحقق", color: "bg-neutral-100 text-neutral-500" },
   verified:  { label: "مفعّل",      color: "bg-blue-100 text-blue-700"      },
   waiting:   { label: "انتظار",     color: "bg-amber-100 text-amber-700"    },
-  review:    { label: "مراجعة",     color: "bg-purple/10 text-purple"       },
+  review:    { label: "معالجة",     color: "bg-purple/10 text-purple"       },
   interview: { label: "مقابلة",     color: "bg-indigo-100 text-indigo-700"  },
   absent:    { label: "غائب",       color: "bg-orange-100 text-orange-700"  },
   accepted:  { label: "مقبول",      color: "bg-emerald-100 text-emerald-700"},

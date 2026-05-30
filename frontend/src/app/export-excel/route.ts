@@ -8,7 +8,7 @@ const STATUS_LABELS: Record<string, string> = {
   pending: 'قيد التحقق',
   verified: 'مفعّل',
   waiting: 'انتظار',
-  review: 'مراجعة',
+  review: 'معالجة',
   interview: 'مقابلة',
   accepted: 'مقبول',
   rejected: 'مرفوض',

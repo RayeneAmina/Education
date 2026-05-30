@@ -27,7 +27,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   pending: { label: 'قيد التحقق', color: 'bg-neutral-100 text-neutral-500' },
   verified: { label: 'مفعّل', color: 'bg-blue-100 text-blue-700' },
   waiting: { label: 'انتظار', color: 'bg-amber-100 text-amber-700' },
-  review: { label: 'مراجعة', color: 'bg-purple/10 text-purple' },
+  review: { label: 'معالجة', color: 'bg-purple/10 text-purple' },
   interview: { label: 'مقابلة', color: 'bg-indigo-100 text-indigo-700' },
   accepted: { label: 'مقبول', color: 'bg-emerald-100 text-emerald-700' },
   rejected: { label: 'غير مقبول', color: 'bg-red-100 text-red-700' },
@@ -381,7 +381,7 @@ export default function ProgramsPage() {
                   {[
                     { v: detailProgram.registered_count, l: 'مسجّل', c: 'text-blue-600' },
                     { v: detailProgram.waiting_count, l: 'انتظار', c: 'text-amber-600' },
-                    { v: detailProgram.review_count, l: 'مراجعة', c: 'text-purple' },
+                    { v: detailProgram.review_count, l: 'معالجة', c: 'text-purple' },
                     { v: detailProgram.interview_count, l: 'مقابلة', c: 'text-indigo-600' },
                     { v: detailProgram.accepted_count, l: 'مقبول', c: 'text-emerald-600' },
                     { v: detailProgram.rejected_count, l: 'غير مقبول', c: 'text-red-500' },
@@ -551,7 +551,7 @@ export default function ProgramsPage() {
               <p className="text-xs font-black text-neutral-400 mb-2">تغيير الحالة</p>
               <div className="flex flex-wrap gap-2">
                 {[
-                  ['review', 'مراجعة', 'bg-purple text-white hover:bg-purple/90'],
+                  ['review', 'معالجة', 'bg-purple text-white hover:bg-purple/90'],
                   ['accepted', 'قبول', 'bg-emerald-500 text-white hover:bg-emerald-600'],
                   ['rejected', 'رفض', 'bg-red-500 text-white hover:bg-red-600'],
                   ['waiting', 'انتظار', 'bg-amber-100 text-amber-700 hover:bg-amber-200'],

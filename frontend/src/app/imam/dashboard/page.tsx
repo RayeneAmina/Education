@@ -110,7 +110,7 @@ export default function ImamDashboard() {
         <StatCard icon={<BookOpen size={22} />} value={programs.length} label="البرامج المسنّدة" color="amber" />
         <StatCard icon={<Users size={22} />} value={stats.total} label="إجمالي الطلاب" color="blue" />
         <StatCard icon={<UserCheck size={22} />} value={stats.accepted} label="مقبولون" color="green" />
-        <StatCard icon={<Clock size={22} />} value={stats.pending} label="قيد المراجعة" color="purple" />
+        <StatCard icon={<Clock size={22} />} value={stats.pending} label="قيد المعالجة" color="purple" />
       </div>
 
       {/* ── Charts row ── */}

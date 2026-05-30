@@ -11,7 +11,7 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   pending:   { label: 'قيد التحقق',       color: 'text-neutral-500',  bg: 'bg-neutral-100'   },
   verified:  { label: 'تم التحقق',         color: 'text-blue-700',     bg: 'bg-blue-100'      },
   waiting:   { label: 'قائمة الانتظار',    color: 'text-amber-700',    bg: 'bg-amber-100'     },
-  review:    { label: 'قيد المراجعة',      color: 'text-purple-700',   bg: 'bg-purple-100'    },
+  review:    { label: 'قيد المعالجة',      color: 'text-purple-700',   bg: 'bg-purple-100'    },
   interview: { label: 'تم تحديد المقابلة', color: 'text-indigo-700',   bg: 'bg-indigo-100'    },
   accepted:  { label: 'مقبول ✓',          color: 'text-emerald-700',  bg: 'bg-emerald-100'   },
   rejected:  { label: 'مرفوض',            color: 'text-red-600',      bg: 'bg-red-100'       },

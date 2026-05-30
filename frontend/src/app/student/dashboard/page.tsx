@@ -17,7 +17,7 @@ const STATUS: Record<string, { label: string; desc: string; color: string; bg: s
   waiting:   { label: 'قائمة الانتظار',     desc: 'أنت في قائمة الانتظار. سيتم إعلامك عند توفر مقعد.',              color: 'text-amber-600',   bg: 'bg-amber-50',    border: 'border-amber-200',   icon: Hourglass,    step: 1 },
   interview: { label: 'تم تحديد المقابلة',  desc: 'يرجى الحضور في الموعد المحدد.',                                   color: 'text-indigo-600',  bg: 'bg-indigo-50',   border: 'border-indigo-200',  icon: Calendar,     step: 2 },
   absent:    { label: 'غائب عن المقابلة',   desc: 'لم يتم تسجيل حضورك في موعد المقابلة.',                           color: 'text-orange-600',  bg: 'bg-orange-50',   border: 'border-orange-200',  icon: AlertCircle,  step: 2 },
-  review:    { label: 'قيد المراجعة',       desc: 'ملفك قيد المراجعة من قبل اللجنة. سيتم إعلامك بالنتيجة.',         color: 'text-purple-600',  bg: 'bg-purple-50',   border: 'border-purple-200',  icon: AlertCircle,  step: 3 },
+  review:    { label: 'قيد المعالجة',       desc: 'ملفك قيد المعالجة من قبل اللجنة. سيتم إعلامك بالنتيجة.',         color: 'text-purple-600',  bg: 'bg-purple-50',   border: 'border-purple-200',  icon: AlertCircle,  step: 3 },
   accepted:  { label: 'مقبول ✓',            desc: 'تهانينا! تم قبولك في البرنامج.',                                  color: 'text-emerald-600', bg: 'bg-emerald-50',  border: 'border-emerald-200', icon: CheckCircle2, step: 4 },
   rejected:  { label: 'غير مقبول',          desc: 'لم يتم قبول طلبك هذه المرة.',                                    color: 'text-red-500',     bg: 'bg-red-50',      border: 'border-red-200',     icon: XCircle,      step: 4 },
 };
@@ -25,7 +25,7 @@ const STATUS: Record<string, { label: string; desc: string; color: string; bg: s
 const STEPS = [
   { key: 'verified',  label: 'التحقق' },
   { key: 'interview', label: 'المقابلة' },
-  { key: 'review',    label: 'قيد المراجعة' },
+  { key: 'review',    label: 'قيد المعالجة' },
   { key: 'decision',  label: 'قرار اللجنة' },
 ];
 

@@ -38,7 +38,7 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
         <StatCard icon={<Users size={22}/>}      value={stats.total}              label="إجمالي المسجلين"  color="blue"   />
         <StatCard icon={<UserCheck size={22}/>}  value={stats.accepted}           label="المقبولون"        color="green"  />
-        <StatCard icon={<UserPlus size={22}/>}   value={stats.pending}            label="قيد المراجعة"     color="purple" />
+        <StatCard icon={<UserPlus size={22}/>}   value={stats.pending}            label="قيد المعالجة"     color="purple" />
         <StatCard icon={<Hourglass size={22}/>}  value={stats.waiting ?? 0}       label="قائمة الانتظار"   color="amber"  />
       </div>
 

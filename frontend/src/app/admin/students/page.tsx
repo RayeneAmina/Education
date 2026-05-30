@@ -602,7 +602,7 @@ function AdminStudentsPage() {
                   <p className="text-sm font-black text-neutral-700">تغيير الحالة</p>
                   <div className="flex flex-wrap gap-2">
                     {([
-                      ['review',    'قيد المراجعة', 'bg-purple/10 text-purple hover:bg-purple hover:text-white'],
+                      ['review',    'قيد المعالجة', 'bg-purple/10 text-purple hover:bg-purple hover:text-white'],
                       ['absent',    'غياب',          'bg-orange-100 text-orange-700 hover:bg-orange-500 hover:text-white'],
                       ['waiting',   'انتظار',        'bg-amber-100 text-amber-700 hover:bg-amber-500 hover:text-white'],
                     ] as [string,string,string][]).map(([st, l, cls]) => (

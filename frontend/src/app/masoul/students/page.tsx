@@ -20,7 +20,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   waiting:   { label: 'انتظار',          color: 'bg-amber-100 text-amber-700'     },
   interview: { label: 'مقابلة',          color: 'bg-indigo-100 text-indigo-700'   },
   absent:    { label: 'غائب',            color: 'bg-orange-100 text-orange-700'   },
-  review:    { label: 'قيد المراجعة',    color: 'bg-purple/10 text-purple'        },
+  review:    { label: 'قيد المعالجة',    color: 'bg-purple/10 text-purple'        },
   accepted:  { label: 'مقبول',           color: 'bg-emerald-100 text-emerald-700' },
   rejected:  { label: 'مرفوض',           color: 'bg-red-100 text-red-700'        },
 };
@@ -728,7 +728,7 @@ function MasoulStudentsPage() {
                   <p className="text-sm font-black text-neutral-700">تغيير الحالة</p>
                   <div className="flex flex-wrap gap-2">
                     {([
-                      ['review',    'قيد المراجعة', 'bg-purple/10 text-purple hover:bg-purple hover:text-white'],
+                      ['review',    'قيد المعالجة', 'bg-purple/10 text-purple hover:bg-purple hover:text-white'],
                       ['absent',    'غياب',          'bg-orange-100 text-orange-700 hover:bg-orange-500 hover:text-white'],
                       ['waiting',   'انتظار',        'bg-amber-100 text-amber-700 hover:bg-amber-500 hover:text-white'],
                     ] as [string,string,string][]).map(([st, l, cls]) => (

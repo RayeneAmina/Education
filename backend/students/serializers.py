@@ -326,7 +326,7 @@ class EnrollmentSelfSerializer(serializers.ModelSerializer):
         # Hide final decision from student until admin/imam notifies them
         if instance.status in ('accepted', 'rejected') and not instance.result_notified:
             data['status'] = 'review'
-            data['status_display'] = 'قيد المراجعة'
+            data['status_display'] = 'قيد المعالجة'
         # Never expose rejection reason to student
         data['rejection_reason'] = ''
         return data

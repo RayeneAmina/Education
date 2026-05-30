@@ -247,18 +247,26 @@ export default function ExaminerStudentsPage() {
             </div>
 
             {/* Info row */}
-            <div className="grid grid-cols-3 divide-x divide-x-reverse divide-neutral-100 border-b border-neutral-100 bg-neutral-50">
-              {[
-                { icon: Calendar, label: 'موعد المقابلة', value: `${fmtDate(selected.interview_date)} ${fmtTime(selected.interview_date)}` },
-                { icon: BookOpen, label: 'أحزاب محفوظة',  value: `${selected.quran_hizbs} حزب` },
-                { icon: Award,    label: 'البرنامج',       value: selected.program_name },
-              ].map(item => (
-                <div key={item.label} className="px-3 py-3 text-center">
-                  <item.icon size={13} className="text-neutral-400 mx-auto mb-1" />
-                  <p className="text-neutral-800 font-black text-xs break-words line-clamp-2 leading-tight">{item.value}</p>
-                  <p className="text-neutral-400 text-xs mt-0.5">{item.label}</p>
+            <div className="border-b border-neutral-100 bg-neutral-50">
+              <div className="grid grid-cols-2 divide-x divide-x-reverse divide-neutral-100">
+                {[
+                  { icon: Calendar, label: 'موعد المقابلة', value: `${fmtDate(selected.interview_date)} ${fmtTime(selected.interview_date)}` },
+                  { icon: BookOpen, label: 'أحزاب محفوظة',  value: `${selected.quran_hizbs} حزب` },
+                ].map(item => (
+                  <div key={item.label} className="px-3 py-3 text-center">
+                    <item.icon size={13} className="text-neutral-400 mx-auto mb-1" />
+                    <p className="text-neutral-800 font-black text-xs">{item.value}</p>
+                    <p className="text-neutral-400 text-xs mt-0.5">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="px-4 py-2.5 border-t border-neutral-100 flex items-center gap-2">
+                <Award size={13} className="text-violet-400 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-neutral-800 font-black text-xs">{selected.program_name}</p>
+                  <p className="text-neutral-400 text-xs">البرنامج</p>
                 </div>
-              ))}
+              </div>
             </div>
 
             {/* Form */}

@@ -538,10 +538,22 @@ function AdminStudentsPage() {
                   { label: 'العنوان',            value: selected.current_address },
                   { label: 'الحالة الاجتماعية', value: selected.social_status },
                   { label: 'الوضع المهني',      value: selected.professional_status },
+                  { label: 'تفاصيل المهنة',      value: selected.profession_detail },
                   { label: 'المستوى الدراسي',   value: selected.education_level },
                   { label: 'التخصص',            value: selected.university_major },
                   { label: 'أحزاب القرآن',     value: selected.quran_hizbs != null ? `${selected.quran_hizbs} حزب` : null },
+                  { label: 'مشارك في برامج المركز', value: selected.center_programs },
                   { label: 'دورات سابقة',      value: selected.previous_batches },
+                  { label: 'عضو ناشط في مؤسسة',  value: selected.active_member },
+                  { label: 'يحفظ شيئاً من المتون', value: selected.memorized_texts },
+                  {
+                    label: 'الوثيقة المرفقة',
+                    value: selected.document ? (
+                      <a href={selected.document} target="_blank" rel="noopener noreferrer" className="text-purple hover:underline font-bold flex items-center gap-1 mt-0.5">
+                        تحميل / عرض الوثيقة
+                      </a>
+                    ) : null
+                  },
                 ].filter(f => f.value).map(({ label, value }) => (
                   <div key={label} className="bg-neutral-50 rounded-xl px-3 py-2.5">
                     <p className="text-[10px] text-neutral-400 font-bold">{label}</p>

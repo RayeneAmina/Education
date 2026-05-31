@@ -634,10 +634,23 @@ function MasoulStudentsPage() {
                   { icon: MapPin,        label: 'العنوان',             value: selected.current_address },
                   { icon: User,          label: 'الحالة الاجتماعية',  value: selected.social_status },
                   { icon: BookMarked,    label: 'الوضع المهني',       value: selected.professional_status },
+                  { icon: BookMarked,    label: 'تفاصيل المهنة',      value: selected.profession_detail },
                   { icon: GraduationCap, label: 'المستوى الدراسي',    value: selected.education_level },
                   { icon: GraduationCap, label: 'التخصص',             value: selected.university_major },
                   { icon: BookMarked,    label: 'أحزاب القرآن',      value: selected.quran_hizbs != null ? `${selected.quran_hizbs} حزب` : null },
+                  { icon: BookOpen,      label: 'مشارك في برامج المركز', value: selected.center_programs },
                   { icon: Hash,          label: 'دورات سابقة',       value: selected.previous_batches },
+                  { icon: User,          label: 'عضو ناشط في مؤسسة',  value: selected.active_member },
+                  { icon: BookMarked,    label: 'يحفظ شيئاً من المتون', value: selected.memorized_texts },
+                  {
+                    icon: FileDown,
+                    label: 'الوثيقة المرفقة',
+                    value: selected.document ? (
+                      <a href={selected.document} target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline font-bold flex items-center gap-1 mt-0.5">
+                        تحميل / عرض الوثيقة
+                      </a>
+                    ) : null
+                  },
                 ].filter(f => f.value).map(({ icon: Icon, label, value }) => (
                   <div key={label} className="flex items-start gap-2 bg-neutral-50 rounded-xl px-3 py-2.5">
                     <Icon size={13} className="text-neutral-400 mt-0.5 flex-shrink-0" />

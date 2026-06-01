@@ -215,13 +215,7 @@ function EnrollmentCard({ enrollment, student, onUpdated }: { enrollment: any; s
           </a>
         )}
 
-        {/* Notes */}
-        {enrollment.notes && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
-            <p className="text-xs font-black text-amber-700 mb-0.5">ملاحظة من الإدارة</p>
-            <p className="text-xs text-amber-800 font-medium">{enrollment.notes}</p>
-          </div>
-        )}
+
 
         {/* Rejection reason (only shown after notification) */}
         {enrollment.status === 'rejected' && enrollment.rejection_reason && (

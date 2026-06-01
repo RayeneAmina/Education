@@ -329,6 +329,8 @@ class EnrollmentSelfSerializer(serializers.ModelSerializer):
             data['status_display'] = 'قيد المعالجة'
         # Never expose rejection reason to student
         data['rejection_reason'] = ''
+        # Never expose notes to student
+        data['notes'] = ''
         return data
 
 

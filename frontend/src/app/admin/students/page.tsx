@@ -85,7 +85,7 @@ function AdminStudentsPage() {
   const [noteText, setNoteText] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
   const [toast, setToast] = useState<any>(null);
-  const [notesFilter, setNotesFilter] = useState(false);
+  const [notesFilter, setNotesFilter] = useState('');
   const [detailTab, setDetailTab] = useState<'info' | 'activity'>('info');
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
@@ -113,7 +113,7 @@ function AdminStudentsPage() {
     if (programFilter && String(s.program) !== String(programFilter)) return false;
     if (statusFilter && s.status !== statusFilter) return false;
     if (genderFilter && s.gender !== genderFilter) return false;
-    if (notesFilter && !s.notes) return false;
+    if (notesFilter && !(s.notes || '').includes(notesFilter)) return false;
     if (search && !s.full_name.includes(search) && !s.email.includes(search) && !(s.candidate_code || '').includes(search)) return false;
     return true;
   });
@@ -378,12 +378,12 @@ function AdminStudentsPage() {
           <option value="ذكر">ذكر</option>
           <option value="أنثى">أنثى</option>
         </select>
-        <button
-          onClick={() => setNotesFilter(v => !v)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold border transition ${notesFilter ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-neutral-500 border-neutral-200 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600'}`}
-        >
-          <StickyNote size={14} /> ملاحظة
-        </button>
+        <div className="relative">
+          <StickyNote size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-amber-400 pointer-events-none" />
+          <input value={notesFilter} onChange={e => setNotesFilter(e.target.value)}
+            placeholder="بحث في الملاحظات..."
+            className="pr-8 pl-4 py-2 border border-neutral-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300/50 focus:border-amber-400 w-44" />
+        </div>
         <select value={groupBy} onChange={e => setGroupBy(e.target.value)}
           className="border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple/30">
           {GROUP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}

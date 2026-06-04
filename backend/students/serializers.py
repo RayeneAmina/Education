@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Student, Program, UserProfile, StudentEnrollment, CarouselSlide, SiteSettings
+from .models import Student, Program, UserProfile, StudentEnrollment, CarouselSlide, SiteSettings, StudentActivityLog
 
 
 class ProgramSerializer(serializers.ModelSerializer):
@@ -366,4 +366,25 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
         if obj.video_file and request:
             return request.build_absolute_uri(obj.video_file.url)
         return ''
+
+
+class StudentActivityLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudentActivityLog
+        fields = ['id', 'changed_by_name', 'changed_by_role', 'changes', 'timestamp']
+
+
+EDITABLE_PROFILE_FIELDS = [
+    'full_name', 'phone', 'birth_date', 'birth_place', 'current_address',
+    'social_status', 'professional_status', 'profession_detail',
+    'education_level', 'university_major', 'quran_hizbs',
+    'center_programs', 'previous_batches', 'active_member', 'memorized_texts',
+]
+
+
+class StudentProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Student
+        fields = EDITABLE_PROFILE_FIELDS
+        extra_kwargs = {f: {'required': False} for f in EDITABLE_PROFILE_FIELDS}
 

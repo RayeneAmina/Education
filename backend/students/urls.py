@@ -8,6 +8,7 @@ from .views import (
     SMTPSettingsView, SMTPTestView,
     CarouselSlideViewSet, SiteSettingsView,
     AllUsersView, UserDetailView,
+    StudentProfileUpdateView, StudentActivityLogView,
 )
 
 router = DefaultRouter()
@@ -33,4 +34,6 @@ urlpatterns = [
     path('examiner/students/<int:pk>/exam/', ExaminerStudentView.as_view(), name='examiner-record-exam'),
     path('users/all/', AllUsersView.as_view(), name='all-users'),
     path('users/all/<str:user_type>/<str:pk>/', UserDetailView.as_view(), name='user-detail'),
+    path('student/profile/', StudentProfileUpdateView.as_view(), name='student-profile-update'),
+    path('students/<int:pk>/activity/', StudentActivityLogView.as_view(), name='student-activity-log'),
 ]

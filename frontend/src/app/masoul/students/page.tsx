@@ -5,7 +5,7 @@ import {
   Search, Calendar, XCircle, Loader2, BookOpen,
   CheckSquare, Square, Bell, LayoutGrid, Table2,
   FileDown, Filter, X, Phone, Mail, MapPin,
-  GraduationCap, User, BookMarked, Hash,
+  GraduationCap, User, BookMarked, Hash, History, StickyNote,
 } from "lucide-react";
 import { MasoulSidebar } from "@/components/MasoulSidebar";
 import { PageShell, Toast } from "@/components/PageShell";
@@ -124,6 +124,10 @@ function MasoulStudentsPage() {
   const [pendingStatus, setPendingStatus] = useState('');
   const [noteText, setNoteText] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
+  const [notesFilter, setNotesFilter] = useState(false);
+  const [detailTab, setDetailTab] = useState<'info' | 'activity'>('info');
+  const [activityLogs, setActivityLogs] = useState<any[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
 
   const [toast, setToast] = useState<any>(null);
 
@@ -149,6 +153,7 @@ function MasoulStudentsPage() {
     if (programFilter && String(s.program) !== String(programFilter)) return false;
     if (statusFilter && s.status !== statusFilter) return false;
     if (genderFilter && s.gender !== genderFilter) return false;
+    if (notesFilter && !s.notes) return false;
     if (interviewDayFilter && toDateStr(s.interview_date) !== interviewDayFilter) return false;
     if (search && !s.full_name.includes(search) && !s.email.includes(search) && !(s.candidate_code || '').includes(search)) return false;
     return true;
@@ -297,7 +302,7 @@ function MasoulStudentsPage() {
     finally { setPwdSaving(false); }
   };
 
-  const openManage = (s: any) => { setSelected(s); setInterviewDate(s.interview_date ? s.interview_date.slice(0, 16) : ''); setNewPwd(''); setRejectionReason(''); setPendingStatus(''); setNoteText(s.notes || ''); };
+  const openManage = (s: any) => { setSelected(s); setInterviewDate(s.interview_date ? s.interview_date.slice(0, 16) : ''); setNewPwd(''); setRejectionReason(''); setPendingStatus(''); setNoteText(s.notes || ''); setDetailTab('info'); setActivityLogs([]); };
 
   const handleExport = async () => {
     setExporting(true);
@@ -434,6 +439,14 @@ function MasoulStudentsPage() {
                 </button>
               )}
             </div>
+
+            {/* Notes filter */}
+            <button
+              onClick={() => setNotesFilter(v => !v)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold border transition ${notesFilter ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-neutral-500 border-neutral-200 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600'}`}
+            >
+              <StickyNote size={14} /> ملاحظة فقط
+            </button>
 
             {/* Group by */}
             <select value={groupBy} onChange={e => setGroupBy(e.target.value)}
@@ -620,9 +633,67 @@ function MasoulStudentsPage() {
               </button>
             </div>
 
+            {/* Tab switcher */}
+            <div className="flex border-b border-neutral-100 px-5 flex-shrink-0">
+              {([['info', 'التفاصيل'], ['activity', 'سجل التغييرات']] as const).map(([t, lbl]) => (
+                <button key={t} onClick={() => {
+                  setDetailTab(t);
+                  if (t === 'activity' && activityLogs.length === 0) {
+                    setActivityLoading(true);
+                    apiClient.get(`/api/students/${selected.id}/activity/`, auth())
+                      .then(r => setActivityLogs(r.data)).catch(() => setActivityLogs([]))
+                      .finally(() => setActivityLoading(false));
+                  }
+                }}
+                  className={`px-4 py-3 text-sm font-black border-b-2 transition mr-2 ${detailTab === t ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-neutral-400 hover:text-neutral-600'}`}>
+                  {t === 'activity' && <History size={13} className="inline ml-1" />}{lbl}
+                </button>
+              ))}
+            </div>
+
             {/* ── Scrollable body ── */}
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
 
+              {/* Activity log */}
+              {detailTab === 'activity' && (
+                <div className="space-y-3">
+                  {activityLoading ? (
+                    <div className="flex justify-center py-10"><Loader2 size={24} className="animate-spin text-emerald-600" /></div>
+                  ) : activityLogs.length === 0 ? (
+                    <div className="text-center py-16 text-neutral-400">
+                      <History size={32} className="mx-auto mb-2 text-neutral-300" />
+                      <p className="text-sm font-bold">لا توجد تعديلات مسجّلة</p>
+                    </div>
+                  ) : activityLogs.map((log: any) => (
+                    <div key={log.id} className="flex gap-3">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black flex-shrink-0 mt-0.5 ${log.changed_by_role === 'student' ? 'bg-indigo-100 text-indigo-600' : log.changed_by_role === 'admin' ? 'bg-purple/10 text-purple' : 'bg-emerald-100 text-emerald-600'}`}>
+                        {log.changed_by_name?.[0] || '?'}
+                      </div>
+                      <div className="flex-1 bg-neutral-50 rounded-2xl border border-neutral-100 px-4 py-3">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <span className="text-sm font-black text-neutral-900">{log.changed_by_name}</span>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${log.changed_by_role === 'student' ? 'bg-indigo-100 text-indigo-600' : log.changed_by_role === 'admin' ? 'bg-purple/10 text-purple' : 'bg-emerald-100 text-emerald-600'}`}>
+                            {log.changed_by_role === 'student' ? 'طالب' : log.changed_by_role === 'admin' ? 'مدير' : 'مسؤول'}
+                          </span>
+                          <span className="text-xs text-neutral-400 mr-auto">{new Date(log.timestamp).toLocaleString('ar', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {log.changes.map((c: any, i: number) => (
+                            <div key={i} className="text-xs flex flex-wrap items-center gap-1">
+                              <span className="font-black text-neutral-600">{c.label}:</span>
+                              <span className="bg-red-50 text-red-600 px-1.5 py-0.5 rounded line-through">{c.old || '—'}</span>
+                              <span className="text-neutral-400">←</span>
+                              <span className="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold">{c.new || '—'}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {detailTab === 'info' && (<>
               {/* Student info grid */}
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {[
@@ -824,6 +895,7 @@ function MasoulStudentsPage() {
                   </div>
                 </div>
               </div>
+              </>)}
             </div>
           </div>
         </div>

@@ -235,3 +235,37 @@ class SiteSettings(models.Model):
 
     def __str__(self):
         return 'إعدادات الموقع'
+
+
+PROFILE_FIELD_LABELS = {
+    'full_name': 'الاسم واللقب',
+    'phone': 'رقم الهاتف',
+    'birth_date': 'تاريخ الازدياد',
+    'birth_place': 'مكان الازدياد',
+    'current_address': 'عنوان الإقامة الحالي',
+    'social_status': 'الحالة الاجتماعية',
+    'professional_status': 'الحالة المهنية',
+    'profession_detail': 'تفاصيل المهنة',
+    'education_level': 'المستوى العلمي',
+    'university_major': 'التخصص الجامعي',
+    'quran_hizbs': 'أحزاب القرآن المحفوظة',
+    'center_programs': 'مشارك في برامج المركز',
+    'previous_batches': 'الدفعات السابقة',
+    'active_member': 'عضو ناشط',
+    'memorized_texts': 'يحفظ متوناً',
+}
+
+
+class StudentActivityLog(models.Model):
+    enrollment = models.ForeignKey(
+        'StudentEnrollment', on_delete=models.CASCADE,
+        related_name='activity_logs', verbose_name='التسجيل'
+    )
+    changed_by_name = models.CharField(max_length=200, verbose_name='المُعدِّل')
+    changed_by_role = models.CharField(max_length=20, verbose_name='الدور')
+    changes = models.JSONField(default=list, verbose_name='التغييرات')
+    timestamp = models.DateTimeField(auto_now_add=True, verbose_name='التوقيت')
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'سجل النشاط'

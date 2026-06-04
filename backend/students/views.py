@@ -5,11 +5,12 @@ from rest_framework.views import APIView
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.conf import settings
-from .models import Student, Program, UserProfile, SMTPConfig, StudentEnrollment, CarouselSlide, SiteSettings
+from .models import Student, Program, UserProfile, SMTPConfig, StudentEnrollment, CarouselSlide, SiteSettings, StudentActivityLog, PROFILE_FIELD_LABELS
 from .serializers import (
     StudentRegistrationSerializer, EnrollmentPublicSerializer,
     StudentEnrollmentSerializer, ProgramSerializer, ImamUserSerializer,
     ExaminerUserSerializer, StudentSelfSerializer, EnrollmentSelfSerializer,
+    StudentActivityLogSerializer, StudentProfileUpdateSerializer, EDITABLE_PROFILE_FIELDS,
 )
 from .permissions import IsAdminRole, IsImamRole, IsAdminOrImam, IsExaminerRole, IsAdminOrExaminer, IsStudentAuthenticated
 from .tasks import send_verification_email, generate_student_pdf
@@ -1191,3 +1192,55 @@ class UserDetailView(APIView):
             return Response(status=204)
 
         return Response({'error': 'نوع مستخدم غير معروف.'}, status=400)
+
+
+class StudentProfileUpdateView(APIView):
+    """Student edits their own profile; all changes are logged."""
+    permission_classes = [permissions.AllowAny]
+
+    def patch(self, request):
+        student = _get_student_from_token(request)
+        if not student:
+            return Response({'error': 'غير مصرح.'}, status=401)
+
+        serializer = StudentProfileUpdateSerializer(student, data=request.data, partial=True)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=400)
+
+        changes = []
+        for field in EDITABLE_PROFILE_FIELDS:
+            if field in serializer.validated_data:
+                old_val = getattr(student, field)
+                new_val = serializer.validated_data[field]
+                if str(old_val) != str(new_val):
+                    changes.append({
+                        'label': PROFILE_FIELD_LABELS.get(field, field),
+                        'old': str(old_val) if old_val is not None else '',
+                        'new': str(new_val),
+                    })
+
+        serializer.save()
+
+        if changes:
+            for enrollment in student.enrollments.all():
+                StudentActivityLog.objects.create(
+                    enrollment=enrollment,
+                    changed_by_name=student.full_name,
+                    changed_by_role='student',
+                    changes=changes,
+                )
+
+        return Response({'ok': True})
+
+
+class StudentActivityLogView(APIView):
+    """Admin/masoul view activity log for a specific enrollment."""
+    permission_classes = [IsAdminOrImam]
+
+    def get(self, request, pk):
+        try:
+            enrollment = StudentEnrollment.objects.get(pk=pk)
+        except StudentEnrollment.DoesNotExist:
+            return Response({'error': 'التسجيل غير موجود.'}, status=404)
+        logs = enrollment.activity_logs.all()
+        return Response(StudentActivityLogSerializer(logs, many=True).data)

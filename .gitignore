@@ -6,7 +6,7 @@ node_modules/
 __pycache__/
 *.pyc
 venv/
-.env
+.env*
 
 # Django
 media/
@@ -26,3 +26,7 @@ redis_data/
 
 # OS
 .DS_Store
+
+# Celery
+celerybeat-schedule
+celerybeat-schedule.db

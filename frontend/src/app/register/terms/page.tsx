@@ -16,14 +16,17 @@ export default function TermsPage() {
     }
   };
 
-  const terms = [
-    "أن يكون عمر المترشح بين 19 و 40 سنة.",
+    const terms = [
+    "أن يكون عمر المترشح بين 18 و40 سنة.",
     "أن يكون المستوى الدراسي للمترشح الثالثة ثانوي فما فوق.",
-    "أن يكون المترشح حافظا على الأقل أربعة (04) أحزاب من القرآن الكريم.",
-    "ألا يكون المترشح قد فُصِل أو انسحَب من الدفعات السابقة للبرنامج.",
+    "أن يكون المترشح حافظًا على الأقل أربعة (04) أحزاب من القرآن الكريم.",
+    "أوافق على إجراء اختبار في محفوظي من القرآن الكريم والمنظومات العلمية إن وُجدت.",
+    "ألا يكون المترشح قد فُصِل أو انسحب من الدفعات السابقة للبرنامج.",
     "صحة جميع المعلومات والوثائق المقدمة في ملف التسجيل.",
     "احترام القوانين والأنظمة الداخلية المعمول بها في البرنامج.",
-  ];
+    "أتعهد في حال قبولي، بالتفرغ للبرنامج وجعله أولوية طوال مدة الدراسة، دون الاعتذار لاحقًا بسبب العمل أو الدراسة أو أي التزام آخر.",
+    "أمنح موافقتي على جمع ومعالجة واستخدام بياناتي الشخصية لأغراض التسجيل والتواصل وإدارة البرنامج."
+    ];
 
   return (
     <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-6 islamic-pattern">
@@ -63,14 +66,14 @@ export default function TermsPage() {
             <div className="flex flex-col sm:flex-row gap-4">
                 <Link 
                     href="/"
-                    className="flex-1 px-8 py-4 rounded-2xl font-bold text-neutral-500 hover:bg-neutral-100 transition-all text-center"
+                    className="flex-1 px-5 py-3 sm:px-8 sm:py-4 rounded-2xl font-bold text-neutral-500 hover:bg-neutral-100 transition-all text-center text-sm sm:text-base"
                 >
                     إلغاء
                 </Link>
                 <button 
                     disabled={!accepted}
                     onClick={handleContinue}
-                    className={`flex-[2] px-8 py-4 rounded-2xl font-black text-xl transition-all shadow-lg ${
+                    className={`flex-[2] px-5 py-3 sm:px-8 sm:py-4 rounded-2xl font-black text-base sm:text-xl transition-all shadow-lg ${
                         accepted 
                         ? "bg-purple text-white hover:bg-purple-dark shadow-purple/20" 
                         : "bg-neutral-200 text-neutral-400 cursor-not-allowed"

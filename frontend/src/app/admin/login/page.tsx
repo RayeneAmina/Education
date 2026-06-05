@@ -42,7 +42,14 @@ export default function AdminLogin() {
         username,
         password
       });
-      localStorage.setItem("admin_token", response.data.access);
+      const { access, role } = response.data;
+      if (role !== 'admin') {
+        setError('هذا الحساب ليس حساب مدير.');
+        toast.error('هذا الحساب ليس حساب مدير.');
+        setShakeCount(prev => prev + 1);
+        return;
+      }
+      localStorage.setItem("admin_token", access);
       toast.success("تم تسجيل الدخول بنجاح! مرحباً بك في لوحة التحكم.");
       router.push("/admin/dashboard");
     } catch (err: any) {

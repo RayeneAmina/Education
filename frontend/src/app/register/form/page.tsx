@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -8,12 +8,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
   User, Mail, Phone, Calendar, MapPin, GraduationCap,
-  Upload, CheckCircle2, AlertTriangle, ChevronRight
+  Upload, CheckCircle2, AlertTriangle, ChevronRight, BookOpen, Users, Clock, Eye, EyeOff
 } from "lucide-react";
 import institutionLogo from "@/images/institution_logo.png";
 import { AnimatedInput, AnimatedSelect, AnimatedCheckbox, AnimatedButton } from "@/components/AnimatedFormControls";
 import { useToast } from "@/components/Toast";
 import { apiClient, translateErrorMessage } from "@/lib/api";
+import { validateInterviewTime, slotLabel, buildInterviewValue, VALID_HOURS, INTERVIEW_MIN_DATE, INTERVIEW_MAX_DATE } from "@/lib/interviewSlot";
 
 const arabicRegex = /^[\u0600-\u06FF\s]+$/;
 
@@ -27,8 +28,8 @@ const formSchema = z.object({
     let age = today.getFullYear() - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
     if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) age--;
-    return age >= 19 && age <= 40;
-  }, "يجب أن يكون العمر بين 19 و 40 سنة"),
+    return age >= 18 && age <= 40;
+  }, "يجب أن يكون العمر بين 18 و 40 سنة"),
   birth_place: z.string()
     .min(2, "مكان الازدياد مطلوب")
     .regex(arabicRegex, "يجب أن يكون باللغة العربية فقط"),
@@ -50,12 +51,19 @@ const formSchema = z.object({
   quran_hizbs: z.coerce.number()
     .min(4, "يجب أن يكون عدد الأحزاب 4 على الأقل")
     .max(60, "عدد الأحزاب لا يمكن أن يتجاوز 60"),
-  center_programs: z.array(z.string()).min(1, "يرجى اختيار خيار واحد على الأقل"),
-  previous_batches: z.array(z.string()).min(1, "يرجى تحديد مشاركتك السابقة"),
+  center_programs: z.string().min(1, "يرجى تحديد خيار واحد"),
+  previous_batches: z.string().min(1, "يرجى تحديد مشاركتك السابقة"),
+  active_member: z.string().min(1, "يرجى تحديد ما إذا كنت عضواً ناشطاً في إحدى المؤسسات"),
+  memorized_texts: z.string().min(1, "يرجى تحديد ما إذا كنت تحفظ شيئاً من المتون أو المنظومات العلمية"),
+  profession_detail: z.string().optional(),
 }).refine((data) => {
   if (data.education_level === "تعليم جامعي" && !data.university_major) return false;
   return true;
-}, { message: "يرجى ذكر التخصص الجامعي باللغة العربية", path: ["university_major"] });
+}, { message: "يرجى ذكر التخصص الجامعي باللغة العربية", path: ["university_major"] }).refine((data) => {
+  const needsProfession = ['موظف','موظفة','متقاعد','متقاعدة','عامل حر','عاملة حرة'].includes(data.professional_status);
+  if (needsProfession && !data.profession_detail?.trim()) return false;
+  return true;
+}, { message: "يرجى ذكر تفاصيل المهنة", path: ["profession_detail"] });
 
 type FormData = z.infer<typeof formSchema>;
 
@@ -67,9 +75,37 @@ export default function GuidedRegistrationPage() {
   const [floatingMessage, setFloatingMessage] = useState<string | null>(null);
   const [showFloatingHelper, setShowFloatingHelper] = useState(false);
   const helperTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [programs, setPrograms] = useState<{id: number; name: string; description: string; registration_start: string; registration_end: string; interview_start?: string; interview_end?: string; max_registrations: number; registered_count: number; waiting_count: number; max_waiting_list: number}[]>([]);
+  const [programsLoading, setProgramsLoading] = useState(true);
+  const [programSelected, setProgramSelected] = useState(false);
+  const [programId, setProgramId] = useState<number | null>(null);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const selectedProgram = programs.find(p => p.id === programId);
+  const interviewMin = selectedProgram?.interview_start
+    ? selectedProgram.interview_start.slice(0, 10)
+    : INTERVIEW_MIN_DATE;
+  const interviewMax = selectedProgram?.interview_end
+    ? selectedProgram.interview_end.slice(0, 10)
+    : INTERVIEW_MAX_DATE;
+  const [interviewDatePart, setInterviewDatePart] = useState('');
+  const [interviewHour, setInterviewHour] = useState<number | ''>('');
+  const interviewDate = interviewDatePart && interviewHour !== '' ? buildInterviewValue(interviewDatePart, interviewHour as number) : '';
+  const [interviewTimeError, setInterviewTimeError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [slotConfirmed, setSlotConfirmed] = useState(false);
+  const [slotCounts, setSlotCounts] = useState<Record<number, number>>({});
+  const [slotMax, setSlotMax] = useState<number>(1);
+  const dayFull = Boolean(interviewDatePart) &&
+    Object.keys(slotCounts).length > 0 &&
+    VALID_HOURS.every(h => (slotCounts[h] ?? 0) >= slotMax);
 
   const router = useRouter();
   const toast = useToast();
+
+  React.useEffect(() => {
+    apiClient.get('/api/programs/open/').then(r => { setPrograms(r.data); }).catch(() => {}).finally(() => setProgramsLoading(false));
+  }, []);
 
   const sectionRefs = {
     step1: useRef<HTMLDivElement>(null),
@@ -86,16 +122,70 @@ export default function GuidedRegistrationPage() {
     resolver: zodResolver(formSchema),
     mode: "onBlur",
     reValidateMode: "onBlur",
-    defaultValues: { center_programs: [], previous_batches: [] }
+    defaultValues: { center_programs: "", previous_batches: "", active_member: "", memorized_texts: "", profession_detail: "" }
   });
 
   const selectedGender = watch("gender");
   const selectedEducation = watch("education_level");
-  const selectedPrograms = watch("center_programs") || [];
-  const selectedBatches = watch("previous_batches") || [];
+  const selectedProfStatus = watch("professional_status");
+  const isFemale = selectedGender === "أنثى";
+
+  // Clear gender-sensitive fields when gender changes
+  React.useEffect(() => {
+    setValue("social_status", "");
+  }, [selectedGender, setValue]);
+
+  // Validate interview slot live
+  React.useEffect(() => {
+    if (interviewDatePart && interviewHour !== '') {
+      const err = validateInterviewTime(interviewDate, interviewMin, interviewMax);
+      if (err) {
+        setInterviewTimeError(err);
+        setSlotConfirmed(false);
+      } else {
+        setInterviewTimeError("");
+        setSlotConfirmed(true);
+      }
+    } else {
+      setSlotConfirmed(false);
+    }
+  }, [interviewDatePart, interviewHour, interviewDate]);
+
+  // Fetch slot availability when date or program changes
+  useEffect(() => {
+    if (!interviewDatePart || !programId) { setSlotCounts({}); return; }
+    apiClient.get(`/api/programs/${programId}/slot-availability/?date=${interviewDatePart}`)
+      .then(r => {
+        const counts = r.data.counts ?? {};
+        const max = r.data.max ?? 1;
+        setSlotCounts(counts);
+        setSlotMax(max);
+        // Clear selected hour if it's now full
+        if (interviewHour !== '' && (counts[interviewHour as number] ?? 0) >= max) {
+          setInterviewHour('');
+        }
+      })
+      .catch(() => setSlotCounts({}));
+  }, [interviewDatePart, programId]);
+
+  const needsProfessionDetail = ['موظف','موظفة','متقاعد','متقاعدة','عامل حر','عاملة حرة'].includes(selectedProfStatus ?? '');
+
+  const profDetailLabel = (() => {
+    if (selectedProfStatus === 'موظف' || selectedProfStatus === 'موظفة') return 'المهنة / التخصص';
+    if (selectedProfStatus === 'عامل حر' || selectedProfStatus === 'عاملة حرة') return 'المهنة / نوع النشاط';
+    if (selectedProfStatus === 'متقاعد' || selectedProfStatus === 'متقاعدة') return 'المهنة السابقة / مجال العمل';
+    return 'تفاصيل المهنة';
+  })();
+
+  const profDetailPlaceholder = (() => {
+    if (selectedProfStatus === 'موظف' || selectedProfStatus === 'موظفة') return 'معلم، طبيب، مهندس...';
+    if (selectedProfStatus === 'عامل حر' || selectedProfStatus === 'عاملة حرة') return 'تصميم، تجارة، حلاقة...';
+    if (selectedProfStatus === 'متقاعد' || selectedProfStatus === 'متقاعدة') return 'تدريس، إدارة، بناء...';
+    return '';
+  })();
 
   const step1Fields = ["full_name", "birth_date", "birth_place", "gender", "social_status", "current_address", "phone", "email"];
-  const step2Fields = ["education_level", "university_major", "professional_status", "quran_hizbs", "center_programs", "previous_batches"];
+  const step2Fields = ["education_level", "university_major", "professional_status", "profession_detail", "quran_hizbs", "center_programs", "previous_batches", "active_member", "memorized_texts"];
 
   const triggerScrollWarning = (message: string) => {
     setFloatingMessage(message);
@@ -105,62 +195,123 @@ export default function GuidedRegistrationPage() {
   };
 
   const handleStep1Continue = async () => {
-    const valid = await trigger(step1Fields as any);
-    if (valid) {
+    // 1. Validate react-hook-form step 1 fields
+    const fieldsValid = await trigger(step1Fields as any);
+
+    // 2. Validate password
+    let pwdValid = true;
+    if (!password) {
+      setPasswordError("كلمة المرور مطلوبة");
+      pwdValid = false;
+    } else if (password.length < 6) {
+      setPasswordError("يجب أن تكون كلمة المرور 6 أحرف على الأقل");
+      pwdValid = false;
+    } else {
+      setPasswordError("");
+    }
+
+    // 3. Validate interview date
+    let interviewValid = true;
+    if (!interviewDatePart || interviewHour === '') {
+      setInterviewTimeError("يرجى تحديد تاريخ وساعة المقابلة");
+      interviewValid = false;
+    } else {
+      const err = validateInterviewTime(interviewDate, interviewMin, interviewMax);
+      if (err) {
+        setInterviewTimeError(err);
+        interviewValid = false;
+      } else {
+        setInterviewTimeError("");
+      }
+    }
+
+    if (fieldsValid && pwdValid && interviewValid) {
       setIsStep1Valid(true);
       setTimeout(() => sectionRefs.step2.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
     } else {
       setShakeCount(c => c + 1);
-      const firstErrorEl = document.querySelector('[aria-invalid="true"]');
-      if (firstErrorEl) {
-        firstErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        (firstErrorEl as HTMLElement).focus({ preventScroll: true });
+      // Build a clear error summary for the toast
+      const errorMessages: string[] = [];
+      const stepErrors = { full_name: errors.full_name, birth_date: errors.birth_date, birth_place: errors.birth_place, gender: errors.gender, social_status: errors.social_status, current_address: errors.current_address, phone: errors.phone, email: errors.email };
+      Object.entries(stepErrors).forEach(([, err]) => { if (err?.message) errorMessages.push(err.message); });
+      if (!pwdValid) errorMessages.push("كلمة المرور غير صالحة");
+      if (!interviewValid) errorMessages.push("موعد المقابلة غير مكتمل");
+      if (errorMessages.length > 0) {
+        toast.error(errorMessages[0]);
+      } else {
+        toast.error("يرجى تصحيح الأخطاء الموضحة باللون الأحمر.");
       }
-    }
-  };
-
-  const handleProgramChange = (val: string) => {
-    if (val === "غير منتسب لهذه البرامج") {
-      setValue("center_programs", ["غير منتسب لهذه البرامج"]);
-    } else {
-      const current = selectedPrograms.filter(p => p !== "غير منتسب لهذه البرامج");
-      setValue("center_programs", current.includes(val) ? current.filter(p => p !== val) : [...current, val]);
-    }
-  };
-
-  const handleBatchChange = (val: string) => {
-    if (val === "لم أشارك") {
-      setValue("previous_batches", ["لم أشارك"]);
-    } else {
-      const current = selectedBatches.filter(p => p !== "لم أشارك");
-      setValue("previous_batches", current.includes(val) ? current.filter(p => p !== val) : [...current, val]);
+      setTimeout(() => {
+        const firstErrorEl = document.querySelector('[aria-invalid="true"], .text-red-500');
+        if (firstErrorEl) {
+          firstErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          (firstErrorEl as HTMLElement).focus?.({ preventScroll: true });
+        }
+      }, 50);
     }
   };
 
   const handleSubmitForm = async (e: React.MouseEvent) => {
     e.preventDefault();
     const isValid = await trigger();
-    if (!isValid) {
+
+    // Validate password
+    let pwdValid = true;
+    if (!password) {
+      setPasswordError("كلمة المرور مطلوبة");
+      pwdValid = false;
+    } else if (password.length < 6) {
+      setPasswordError("يجب أن تكون كلمة المرور 6 أحرف على الأقل");
+      pwdValid = false;
+    } else {
+      setPasswordError("");
+    }
+
+    // Validate interview date
+    let interviewValid = true;
+    if (!interviewDate) {
+      setInterviewTimeError("يرجى تحديد موعد المقابلة المفضل.");
+      interviewValid = false;
+    } else {
+      const err = validateInterviewTime(interviewDate, interviewMin, interviewMax);
+      if (err) {
+        setInterviewTimeError(err);
+        interviewValid = false;
+      } else {
+        setInterviewTimeError("");
+      }
+    }
+
+    if (!isValid || !pwdValid || !interviewValid) {
       toast.error("يرجى تصحيح كافة الأخطاء الموضحة باللون الأحمر.");
       setShakeCount(prev => prev + 1);
-      const firstErrorEl = document.querySelector('[aria-invalid="true"]');
-      if (firstErrorEl) {
-        firstErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        (firstErrorEl as HTMLElement).focus({ preventScroll: true });
-      }
+      setTimeout(() => {
+        const firstErrorEl = document.querySelector('[aria-invalid="true"], .text-red-500');
+        if (firstErrorEl) {
+          firstErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          (firstErrorEl as HTMLElement).focus?.({ preventScroll: true });
+        }
+      }, 50);
       return;
     }
     setLoading(true);
     setError(null);
     try {
       const values = watch();
-      await apiClient.post("/api/students/register/", values);
+      const payload = { ...values, program_id: programId, password, interview_date: interviewDate };
+      if (!needsProfessionDetail) payload.profession_detail = '';
+      await apiClient.post("/api/students/register/", payload);
       toast.success("تم استلام طلبكم! يرجى مراجعة بريدكم الإلكتروني.");
       router.push("/register/check-email");
     } catch (err: any) {
-      const friendlyMsg = translateErrorMessage(err);
-      setError(friendlyMsg);
-      toast.error(friendlyMsg);
+      const data = err?.response?.data;
+      if (data?.redirect_login) {
+        setError('__redirect_login__');
+      } else {
+        const friendlyMsg = translateErrorMessage(err);
+        setError(friendlyMsg);
+        toast.error(friendlyMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -170,6 +321,79 @@ export default function GuidedRegistrationPage() {
     { step: 1, label: "المعلومات الشخصية", done: isStep1Valid },
     { step: 2, label: "المعلومات التعليمية", done: false },
   ];
+
+  // ── Program selection screen ─────────────────────────────────
+  if (!programSelected) {
+    return (
+      <div className="min-h-screen bg-neutral-50 py-10 px-4 flex flex-col items-center" dir="rtl">
+        <div className="w-full max-w-2xl">
+          <div className="text-center mb-8">
+            <div className="w-14 h-14 bg-purple rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <BookOpen className="text-white" size={28} />
+            </div>
+            <h1 className="text-2xl font-black text-neutral-900 mb-2">اختر البرنامج</h1>
+            <p className="text-neutral-500 text-sm">اختر البرنامج الذي تريد التسجيل فيه للمتابعة</p>
+          </div>
+
+          {programsLoading ? (
+            <div className="text-center py-16 text-neutral-400 font-bold">جارٍ التحميل...</div>
+          ) : programs.length === 0 ? (
+            <div className="bg-white rounded-[24px] border border-neutral-200 p-10 text-center">
+              <Clock className="text-neutral-300 mx-auto mb-4" size={48} />
+              <h2 className="text-lg font-black text-neutral-700 mb-2">التسجيل مغلق حالياً</h2>
+              <p className="text-neutral-400 text-sm">لا توجد برامج مفتوحة للتسجيل في الوقت الحالي. يرجى المتابعة لاحقاً.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {programs.map(p => {
+                const spotsLeft = p.max_registrations - p.registered_count;
+                const waitingLeft = p.max_waiting_list - p.waiting_count;
+                const isFull = spotsLeft <= 0;
+                const isWaitingFull = waitingLeft <= 0;
+                return (
+                  <div key={p.id} className={`bg-white rounded-[20px] border-2 p-5 transition-all ${
+                    isFull && isWaitingFull ? 'border-neutral-200 opacity-60' : 'border-neutral-200 hover:border-purple cursor-pointer'
+                  }`} onClick={() => { if (isFull && isWaitingFull) return; setProgramId(p.id); setProgramSelected(true); }}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <h3 className="font-black text-neutral-900 text-base mb-1">{p.name}</h3>
+                        {p.description && <p className="text-neutral-500 text-sm mb-3">{p.description}</p>}
+                        <div className="flex flex-wrap gap-3 text-xs font-bold">
+                          <span className="flex items-center gap-1 text-neutral-500">
+                            <Calendar size={12} />
+                            {new Date(p.registration_start).toLocaleDateString('ar')} — {new Date(p.registration_end).toLocaleDateString('ar')}
+                          </span>
+                          <span className={`flex items-center gap-1 ${isFull ? 'text-amber-600' : 'text-emerald-600'}`}>
+                            <Users size={12} />
+                            {isFull ? `قائمة الانتظار (${waitingLeft} متبقٍ)` : `${spotsLeft} مقعد متاح`}
+                          </span>
+                        </div>
+                      </div>
+                      <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                        isFull && isWaitingFull ? 'bg-neutral-100' : 'bg-purple/10'
+                      }`}>
+                        <ChevronRight className={isFull && isWaitingFull ? 'text-neutral-300' : 'text-purple'} size={18} />
+                      </div>
+                    </div>
+                    {isFull && !isWaitingFull && (
+                      <div className="mt-3 text-xs font-bold text-amber-700 bg-amber-50 px-3 py-2 rounded-xl">
+                        المقاعد الأساسية ممتلئة — سيتم وضعك في قائمة الانتظار
+                      </div>
+                    )}
+                    {isFull && isWaitingFull && (
+                      <div className="mt-3 text-xs font-bold text-red-600 bg-red-50 px-3 py-2 rounded-xl">
+                        اكتمل التسجيل — لا تتوفر أماكن شاغرة
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-neutral-50 py-6 sm:py-14 px-3 sm:px-6 lg:px-20 islamic-pattern flex flex-col items-center" dir="rtl">
@@ -263,18 +487,15 @@ export default function GuidedRegistrationPage() {
 
               <AnimatedSelect label="الحالة الاجتماعية" register={register("social_status")} error={errors.social_status} shakeTrigger={shakeCount}>
                 <option value="">اختر</option>
-                {selectedGender === "أنثى" ? (
+                {isFemale ? (
                   <>
-                    <option value="عزباء">عزباء</option>
                     <option value="متزوجة">متزوجة</option>
-                    <option value="مطلقة">مطلقة</option>
-                    <option value="أرملة">أرملة</option>
+                    <option value="غير متزوجة">غير متزوجة</option>
                   </>
                 ) : (
                   <>
-                    <option value="أعزب">أعزب</option>
                     <option value="متزوج">متزوج</option>
-                    <option value="مطلق">مطلق</option>
+                    <option value="غير متزوج">غير متزوج</option>
                   </>
                 )}
               </AnimatedSelect>
@@ -312,6 +533,121 @@ export default function GuidedRegistrationPage() {
                 placeholder="example@mail.com"
                 autoComplete="email"
               />
+              {/* Password for student portal */}
+              <div>
+                <label className="block text-sm font-bold text-neutral-700 mb-1.5">كلمة المرور لبوابة الطالب</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => {
+                      setPassword(e.target.value);
+                      if (e.target.value.length >= 6) setPasswordError('');
+                    }}
+                    minLength={6}
+                    placeholder="6 أحرف على الأقل"
+                    className={`w-full border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition pl-10 ${passwordError ? 'border-red-400 focus:border-red-400' : 'border-neutral-200 focus:border-purple'}`}
+                    required
+                  />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600">
+                    {showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
+                  </button>
+                </div>
+                <p className="text-xs text-neutral-400 mt-1 font-medium">ستستخدمها لاحقًا للدخول إلى بوابة الطالب ومتابعة حالة تسجيلك</p>
+                {passwordError && (
+                  <p className="text-red-500 text-xs font-bold mt-1 pr-2 leading-relaxed">{passwordError}</p>
+                )}
+              </div>
+
+              {/* Interview date – animated */}
+              <div>
+                <label className="block text-sm font-bold text-neutral-700 mb-1.5">
+                  <span className="text-red-500 ml-1">*</span>
+                  اختر موعد المقابلة
+                </label>
+                <motion.div
+                  animate={interviewTimeError ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="date"
+                    value={interviewDatePart}
+                    onChange={e => setInterviewDatePart(e.target.value)}
+                    min={interviewMin}
+                    max={interviewMax}
+                    className={`flex-1 border-2 rounded-2xl px-4 py-3 text-sm font-medium focus:outline-none transition ${interviewTimeError ? 'border-red-400 focus:border-red-400' : slotConfirmed ? 'border-emerald-400 focus:border-emerald-500' : 'border-neutral-200 focus:border-purple'}`}
+                    required
+                  />
+                  {!dayFull && (
+                    <select
+                      value={interviewHour}
+                      onChange={e => setInterviewHour(e.target.value === '' ? '' : Number(e.target.value))}
+                      className={`border-2 rounded-2xl px-3 py-3 text-sm font-medium focus:outline-none transition bg-white ${interviewTimeError ? 'border-red-400' : slotConfirmed ? 'border-emerald-400' : 'border-neutral-200 focus:border-purple'}`}
+                      required
+                    >
+                      <option value="">-- الساعة --</option>
+                      {VALID_HOURS.filter(h => (slotCounts[h] ?? 0) < slotMax).map(h => (
+                        <option key={h} value={h}>{slotLabel(h)}</option>
+                      ))}
+                    </select>
+                  )}
+                </motion.div>
+
+                {/* Valid slot confirmation – animated fade+slide */}
+                <AnimatePresence>
+                  {slotConfirmed && !interviewTimeError && (
+                    <motion.p
+                      key="slot-confirmed"
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.25 }}
+                      className="text-xs text-emerald-600 font-bold mt-1.5 flex items-center gap-1"
+                    >
+                      ✓ الفترة المختارة: {slotLabel(interviewHour as number)}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+
+                {/* Error message */}
+                <AnimatePresence>
+                  {interviewTimeError && (
+                    <motion.p
+                      key="slot-error"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="text-xs text-red-500 font-bold mt-1"
+                    >
+                      {interviewTimeError}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+
+                {/* Day full message */}
+                <AnimatePresence>
+                  {dayFull && (
+                    <motion.div
+                      key="day-full"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="flex items-center gap-2 mt-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-bold"
+                    >
+                      <AlertTriangle size={16} />
+                      هذا اليوم ممتلئ بالكامل، يرجى اختيار يوم آخر.
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <p className="text-xs text-neutral-400 mt-1 font-medium">
+                  فترة المقابلات: {interviewMin} — {interviewMax}
+                </p>
+              </div>
             </div>
 
             {/* Step 1 Continue Button */}
@@ -343,7 +679,7 @@ export default function GuidedRegistrationPage() {
 
               <AnimatedSelect label="الحالة المهنية" register={register("professional_status")} error={errors.professional_status} shakeTrigger={shakeCount}>
                 <option value="">اختر</option>
-                {selectedGender === "أنثى" ? (
+                {isFemale ? (
                   <>
                     <option value="موظفة">موظفة</option>
                     <option value="طالبة">طالبة</option>
@@ -362,6 +698,29 @@ export default function GuidedRegistrationPage() {
                 )}
               </AnimatedSelect>
             </div>
+
+            {/* Dynamic profession detail – animated */}
+            <AnimatePresence>
+              {needsProfessionDetail && (
+                <motion.div
+                  key="profession-detail"
+                  initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                  animate={{ opacity: 1, height: 'auto', marginTop: 0 }}
+                  exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                  transition={{ duration: 0.28, ease: 'easeInOut' }}
+                  style={{ overflow: 'hidden' }}
+                >
+                  <AnimatedInput
+                    label={profDetailLabel}
+                    register={register("profession_detail")}
+                    error={errors.profession_detail}
+                    icon={<GraduationCap size={18} />}
+                    shakeTrigger={shakeCount}
+                    placeholder={profDetailPlaceholder}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {selectedEducation === "تعليم جامعي" && (
               <AnimatedInput
@@ -384,45 +743,49 @@ export default function GuidedRegistrationPage() {
               inputMode="numeric"
             />
 
-            {/* Programs */}
-            <fieldset>
-              <legend className="text-sm font-bold text-neutral-600 mb-3 leading-relaxed">
-                هل أنت مشارك في إحدى برامج المركز الثقافي الإسلامي؟ (يمكن اختيار عدة خيارات)
-              </legend>
-              <div className="grid gap-2.5">
-                {["المدرسة القرآنية", "الدورات العلمية", "أكاديمية المعارف المقدسية", "النادي الصحي وتين", "غير منتسب لهذه البرامج"].map((prog) => (
-                  <AnimatedCheckbox
-                    key={prog}
-                    checked={selectedPrograms.includes(prog)}
-                    onChange={() => handleProgramChange(prog)}
-                    label={prog}
-                  />
-                ))}
-              </div>
-              {errors.center_programs && (
-                <p className="text-red-500 text-xs font-bold mt-2 pr-1">{errors.center_programs.message}</p>
-              )}
-            </fieldset>
+            <AnimatedSelect
+              label="هل أنت مشارك في إحدى برامج المركز الثقافي الإسلامي؟"
+              register={register("center_programs")}
+              error={errors.center_programs}
+              shakeTrigger={shakeCount}
+            >
+              <option value="">اختر</option>
+              <option value="نعم">نعم</option>
+              <option value="لا">لا</option>
+            </AnimatedSelect>
 
-            {/* Previous batches */}
-            <fieldset>
-              <legend className="text-sm font-bold text-neutral-600 mb-3 leading-relaxed">
-                هل شاركت في مقابلة الانتقاء لبرنامج اليوم الواحد في الدفعات السابقة؟
-              </legend>
-              <div className="grid grid-cols-2 gap-2.5">
-                {["الدفعة 1", "الدفعة 2", "الدفعة 3", "الدفعة 4", "لم أشارك"].map((batch) => (
-                  <AnimatedCheckbox
-                    key={batch}
-                    checked={selectedBatches.includes(batch)}
-                    onChange={() => handleBatchChange(batch)}
-                    label={batch}
-                  />
-                ))}
-              </div>
-              {errors.previous_batches && (
-                <p className="text-red-500 text-xs font-bold mt-2 pr-1">{errors.previous_batches.message}</p>
-              )}
-            </fieldset>
+            <AnimatedSelect
+              label="هل شاركت في مقابلة الانتقاء لبرنامج اليوم الواحد في الدفعات السابقة؟"
+              register={register("previous_batches")}
+              error={errors.previous_batches}
+              shakeTrigger={shakeCount}
+            >
+              <option value="">اختر</option>
+              <option value="نعم">نعم</option>
+              <option value="لا">لا</option>
+            </AnimatedSelect>
+
+            <AnimatedSelect
+              label="هل أنت عضو ناشط في إحدى المؤسسات؟"
+              register={register("active_member")}
+              error={errors.active_member}
+              shakeTrigger={shakeCount}
+            >
+              <option value="">اختر</option>
+              <option value="نعم">نعم</option>
+              <option value="لا">لا</option>
+            </AnimatedSelect>
+
+            <AnimatedSelect
+              label="هل تحفظ شيئًا من المتون أو المنظومات العلمية؟"
+              register={register("memorized_texts")}
+              error={errors.memorized_texts}
+              shakeTrigger={shakeCount}
+            >
+              <option value="">اختر</option>
+              <option value="نعم">نعم</option>
+              <option value="لا">لا</option>
+            </AnimatedSelect>
 
             {/* Final Submit Button */}
             <div className="pt-4 border-t border-neutral-100 mt-6">
@@ -435,7 +798,16 @@ export default function GuidedRegistrationPage() {
                 <Upload size={20} />
                 <span>إرسال طلب التسجيل</span>
               </AnimatedButton>
-              {error && (
+              {error === '__redirect_login__' ? (
+                <div className="mt-3 bg-amber-50 border border-amber-300 rounded-2xl p-4 text-center">
+                  <p className="text-amber-800 font-black text-sm mb-2">هذا البريد الإلكتروني مسجّل مسبقاً.</p>
+                  <p className="text-amber-700 text-xs mb-3">يرجى تسجيل الدخول من فضاء الطالب لمتابعة تسجيلاتك أو الانضمام إلى برنامج جديد.</p>
+                  <a href="/student/login"
+                    className="inline-flex items-center gap-2 bg-amber-600 text-white px-5 py-2 rounded-xl font-black text-sm hover:bg-amber-700 transition">
+                    الدخول إلى فضاء الطالب
+                  </a>
+                </div>
+              ) : error && (
                 <p className="text-red-500 text-sm font-bold mt-3 text-center">{error}</p>
               )}
             </div>
